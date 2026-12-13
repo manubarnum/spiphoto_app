@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:spiphoto_app/service/favorites_service.dart';
 
 /// Exception levée quand un utilisateur se connecte avec un compte Google
 /// qui n'appartient PAS au domaine @spiphoto.fr.
@@ -126,4 +127,144 @@ class AuthService {
     await _firebaseAuth.signOut();
     await _googleSignIn.signOut();
   }
+
+  /// Supprime le compte du membre connecté (exigence du Play Store) :
+  /// 1. confirmation Google : le membre choisit à nouveau son compte, qui
+  ///    doit être celui connecté. Faite AVANT toute suppression, elle évite
+  ///    l'erreur « connexion récente requise » une fois les favoris effacés ;
+  /// 2. suppression de tous ses favoris et de son nom dans les fiches du
+  ///    Club (relus sur le serveur : rien n'est effacé hors ligne) ;
+  /// 3. suppression du compte Firebase Auth (nouvelle confirmation Google
+  ///    si Firebase l'exige encore) ;
+  /// 4. déconnexion Google avec retrait de l'autorisation donnée à l'appli.
+  /// Le compte Google @spiphoto.fr lui-même n'est pas touché. Le résultat
+  /// dit où l'opération s'est arrêtée ; les messages sont écrits par la vue.
+  Future<ResultatSuppression> supprimerCompte() async {
+    final User? user = _firebaseAuth.currentUser;
+    if (user == null) return ResultatSuppression.nonConnecte;
+
+    // 1. Confirmation Google.
+    try {
+      final resultat = await _reauthentifier(user);
+      if (resultat != null) return resultat;
+    } catch (e) {
+      debugPrint('Suppression du compte, confirmation : $e');
+      return resultatPourErreur(e);
+    }
+
+    // 2. Favoris et nom dans le Club.
+    try {
+      final restants =
+          await FavoritesService.instance.supprimerTousMesFavoris();
+      if (restants > 0) return ResultatSuppression.favorisRestants;
+    } catch (e) {
+      // Échec de la relecture initiale : rien n'a été supprimé.
+      debugPrint('Suppression du compte, favoris : $e');
+      return resultatPourErreur(e);
+    }
+
+    // 3. Compte Firebase.
+    try {
+      await _supprimerUtilisateur(user);
+    } catch (e) {
+      debugPrint('Suppression du compte, compte Firebase : $e');
+      return ResultatSuppression.compteNonSupprime;
+    }
+
+    // 4. Google Sign-In : le compte Firebase n'existe plus, un échec ici
+    // n'empêche pas la suppression d'être faite.
+    try {
+      await _googleSignIn.disconnect();
+    } catch (e) {
+      debugPrint('Suppression du compte, déconnexion Google : $e');
+      await _googleSignIn.signOut().catchError((_) {});
+    }
+    return ResultatSuppression.reussie;
+  }
+
+  // Supprime le compte Firebase ; si Firebase exige une connexion récente,
+  // redemande la confirmation Google puis réessaie une fois.
+  Future<void> _supprimerUtilisateur(User user) async {
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'requires-recent-login') rethrow;
+      final resultat = await _reauthentifier(user);
+      if (resultat != null) throw StateError('Confirmation refusée : $resultat');
+      await user.delete();
+    }
+  }
+
+  // Ouvre le sélecteur Google et confirme l'identité du membre auprès de
+  // Firebase. Renvoie null si c'est fait, sinon la raison de l'arrêt
+  // (annulation, autre compte choisi). Les autres erreurs remontent.
+  Future<ResultatSuppression?> _reauthentifier(User user) async {
+    final GoogleSignInAccount googleUser;
+    try {
+      googleUser = await _googleSignIn.authenticate();
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return ResultatSuppression.annulee;
+      }
+      rethrow;
+    }
+
+    if (googleUser.email.toLowerCase() != user.email?.toLowerCase()) {
+      return ResultatSuppression.autreCompte;
+    }
+
+    final String? idToken = googleUser.authentication.idToken;
+    if (idToken == null) {
+      throw AuthDomainException('Impossible de récupérer le jeton Google.');
+    }
+    try {
+      await user.reauthenticateWithCredential(
+          GoogleAuthProvider.credential(idToken: idToken));
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-mismatch') return ResultatSuppression.autreCompte;
+      rethrow;
+    }
+    return null;
+  }
+
+  /// Résultat d'une erreur survenue AVANT toute suppression : hors ligne ou
+  /// erreur quelconque.
+  @visibleForTesting
+  static ResultatSuppression resultatPourErreur(Object erreur) {
+    const codesReseau = {'unavailable', 'network-request-failed'};
+    if (erreur is FirebaseException && codesReseau.contains(erreur.code)) {
+      return ResultatSuppression.horsLigne;
+    }
+    return ResultatSuppression.erreur;
+  }
+}
+
+/// Issue de [AuthService.supprimerCompte].
+enum ResultatSuppression {
+  /// Compte, favoris et nom supprimés ; le membre est déconnecté.
+  reussie,
+
+  /// Personne n'est connecté : rien à supprimer.
+  nonConnecte,
+
+  /// Le membre a fermé le sélecteur Google : rien n'a été supprimé.
+  annulee,
+
+  /// Le compte Google choisi n'est pas celui connecté : rien n'a été
+  /// supprimé.
+  autreCompte,
+
+  /// Pas de réseau : rien n'a été supprimé.
+  horsLigne,
+
+  /// Erreur avant toute suppression : rien n'a été supprimé.
+  erreur,
+
+  /// Une partie des favoris a été supprimée, pas tous : le compte est
+  /// conservé, le membre peut réessayer.
+  favorisRestants,
+
+  /// Favoris et nom supprimés, mais le compte existe encore : le membre
+  /// peut réessayer.
+  compteNonSupprime,
 }
