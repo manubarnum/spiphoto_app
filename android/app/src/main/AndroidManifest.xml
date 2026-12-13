@@ -15,8 +15,19 @@
         tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         tools:node="remove" />
-       <application
-        android:label="spiphoto_app"
+    <!-- Ajoutée d'office par l'outil de fusion à cause de l'écriture du
+         stockage demandée par le plugin camera : inutile. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        tools:node="remove" />
+    <!-- Ni caméra ni position obligatoires : l'appli reste proposée aux
+         appareils qui n'en ont pas (les outils concernés s'en passent). -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"
+        tools:replace="android:required" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <application
+        android:label="Spiphoto"
         android:name="${applicationName}"
         android:roundIcon="@mipmap/rounded_launcher"
         android:icon="@mipmap/launcher_icon">
