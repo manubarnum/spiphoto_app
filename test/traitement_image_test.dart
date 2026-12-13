@@ -204,4 +204,67 @@ void main() {
     expect((r.largeur, r.hauteur), (200, 150));
     expect(reduire(motif(40, 30, (_, __) => 100), 200).largeur, 40);
   });
+
+  group('flou de l\'arrière-plan', () {
+    MasqueSujet masque(int l, int h, double Function(int x, int y) f) =>
+        MasqueSujet(
+            l,
+            h,
+            Float32List.fromList([
+              for (int y = 0; y < h; y++)
+                for (int x = 0; x < l; x++) f(x, y),
+            ]));
+
+    test('flouter : image uniforme inchangée', () {
+      final image = motif(40, 30, (_, __) => 90);
+      expect(flouter(image, 10).octets.every((o) => o == 90), isTrue);
+    });
+
+    test('flouter : un bord net devient progressif', () {
+      final image = motif(60, 10, (x, _) => x < 30 ? 0 : 255);
+      final f = flouter(image, 12);
+      expect(pixel(f, 0, 5), 0);
+      expect(pixel(f, 59, 5), 255);
+      expect(pixel(f, 29, 5), inInclusiveRange(60, 195));
+      for (int x = 1; x < 60; x++) {
+        expect(pixel(f, x, 5), greaterThanOrEqualTo(pixel(f, x - 1, 5)));
+      }
+    });
+
+    test('flouter : rayon nul, même image', () {
+      final image = motif(10, 10, (x, _) => x);
+      expect(identical(flouter(image, 0.5), image), isTrue);
+    });
+
+    test('masque : part du sujet et interpolation', () {
+      final m = masque(4, 2, (x, _) => x < 1 ? 1 : 0);
+      expect(m.partSujet, 0.25);
+      expect(m.a(0, 0.5), 1);
+      expect(m.a(1, 0.5), 0);
+      expect(m.a(0.25, 0.5), closeTo(0.5, 1e-6));
+    });
+
+    test('masque adouci : uniforme inchangé, bord progressif', () {
+      final uni = masque(10, 10, (_, __) => 1).adouci(2);
+      expect(uni.valeurs.every((v) => (v - 1).abs() < 1e-6), isTrue);
+      final bord = masque(20, 1, (x, _) => x < 10 ? 1 : 0).adouci(3);
+      expect(bord.valeurs[9], inExclusiveRange(0, 1));
+      expect(bord.valeurs[0], closeTo(1, 1e-6));
+    });
+
+    test('composer : sujet net, arrière-plan flou', () {
+      final nette = motif(4, 4, (_, __) => 200);
+      final floue = motif(4, 4, (_, __) => 50);
+      final m = masque(2, 2, (x, _) => x == 0 ? 1 : 0);
+      final c = composer(nette, floue, m);
+      expect(pixel(c, 0, 0), 200);
+      expect(pixel(c, 3, 3), 50);
+    });
+
+    test('flouterArrierePlan : rayon nul, image inchangée', () {
+      final image = motif(20, 20, (x, _) => x * 10);
+      final m = masque(5, 5, (_, __) => 0);
+      expect(identical(flouterArrierePlan(image, m, 0), image), isTrue);
+    });
+  });
 }

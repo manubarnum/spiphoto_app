@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart';
 import 'package:spiphoto_app/service/galerie_service.dart';
+import 'package:spiphoto_app/service/outils/detourage.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
 import 'package:spiphoto_app/service/outils/simulation.dart';
@@ -52,7 +53,9 @@ void main() {
 
   group('simulation', () {
     const photo = ReglagesPhoto(ouverture: 1.8, duree: 1 / 125, iso: 100);
-    final depart = photo.versExposition();
+    // f/22 : aucun flou d'arrière-plan, donc aucune remarque de détourage.
+    final depart =
+        photo.versExposition().avec(Reglage.ouverture, ouvertures.length - 1);
 
     test('écart avec la photo', () {
       expect(libelleEcartPhoto(0), 'Même exposition que la photo');
@@ -94,6 +97,16 @@ void main() {
           depart.avec(
               Reglage.vitesse, vitesses.indexWhere((v) => v.$1 == '1/8')));
       expect(remarquesSimulation(p, reel: photo, images: p.images), isEmpty);
+    });
+
+    test('flou de l\'arrière-plan selon le détourage', () {
+      final p = parametresSimulation(photo, photo.versExposition());
+      String remarque(EtatDetourage? d) =>
+          remarquesSimulation(p, reel: photo, images: 1, detourage: d).single;
+      expect(remarque(null), 'Détourage du sujet…');
+      expect(remarque(EtatDetourage.sujet), contains('plein format'));
+      expect(remarque(EtatDetourage.aucunSujet), contains('n\'est pas simulé'));
+      expect(remarque(EtatDetourage.indisponible), contains('réseau'));
     });
 
     test('enregistrement', () {

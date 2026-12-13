@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
+import 'package:spiphoto_app/service/outils/detourage.dart';
 import 'package:spiphoto_app/service/outils/simulation.dart';
 import 'package:spiphoto_app/service/outils/traitement_image.dart';
 
@@ -30,27 +31,58 @@ class AtelierSimulation {
   /// Nombre d'images de rafale réellement utilisables pour [p].
   int imagesUtilisables(ParametresSimulation p) => min(p.images, rafale.length);
 
+  Future<Detourage>? _detourage;
+
+  /// Détourage du sujet, fait une seule fois (sur la photo réduite).
+  Future<Detourage> detourage() =>
+      _detourage ??= _photoReduite().then(Detourage.detourer);
+
+  // Masque à appliquer pour [p] : seulement s'il y a du flou à simuler.
+  Future<MasqueSujet?> _masque(ParametresSimulation p) async =>
+      p.rayonFlou > 0 ? (await detourage()).masque : null;
+
   /// Aperçu de la simulation, en BMP (rapide à produire et à afficher).
   Future<Uint8List> apercu(ParametresSimulation p) async {
-    final ImageRgb base = await _baseApercu(imagesUtilisables(p));
+    final ImageRgb base = await _baseFloueApercu(p);
     final double gain = p.gain, grain = p.grain;
-    return Isolate.run(() => _rendre(base, gain, grain, jpeg: false));
+    return Isolate.run(() => _rendre(base, null, 0, gain, grain, jpeg: false));
+  }
+
+  // Dernière base floutée de l'aperçu : changer l'exposition ou l'ISO ne
+  // refait pas le flou.
+  (int, double, ImageRgb)? _derniereFloue;
+
+  Future<ImageRgb> _baseFloueApercu(ParametresSimulation p) async {
+    final int n = imagesUtilisables(p);
+    final ImageRgb base = await _baseApercu(n);
+    final MasqueSujet? masque = await _masque(p);
+    if (masque == null) return base;
+    final double rayon = p.rayonFlou;
+    final derniere = _derniereFloue;
+    if (derniere != null && derniere.$1 == n && derniere.$2 == rayon) {
+      return derniere.$3;
+    }
+    final ImageRgb floue =
+        await Isolate.run(() => flouterArrierePlan(base, masque, rayon));
+    _derniereFloue = (n, rayon, floue);
+    return floue;
   }
 
   /// Simulation en pleine définition, en JPEG : la photo entière, ou la
   /// moyenne de la rafale dans la définition du viseur.
   Future<Uint8List> pleineDefinition(ParametresSimulation p) async {
     final int n = imagesUtilisables(p);
-    final double gain = p.gain, grain = p.grain;
+    final MasqueSujet? masque = await _masque(p);
+    final double rayon = p.rayonFlou, gain = p.gain, grain = p.grain;
     if (n <= 1) {
       final Uint8List photo = jpeg;
-      return Isolate.run(
-          () => _rendre(decoderPhoto(photo), gain, grain, jpeg: true));
+      return Isolate.run(() =>
+          _rendre(decoderPhoto(photo), masque, rayon, gain, grain, jpeg: true));
     }
     final int rotation = await _rotationFlux();
     final List<ImageFlux> images = rafale.sublist(0, n);
     return Isolate.run(() => _rendre(
-        tourner(moyenneFlux(images), rotation), gain, grain,
+        tourner(moyenneFlux(images), rotation), masque, rayon, gain, grain,
         jpeg: true));
   }
 
@@ -84,11 +116,16 @@ class AtelierSimulation {
   }
 }
 
-// Gain puis grain sur une copie de [base], encodée en JPEG ou en BMP.
-Uint8List _rendre(ImageRgb base, double gain, double grain,
+// Dans l'ordre d'un appareil : flou de l'arrière-plan (optique), gain
+// (exposition), grain (ISO), sur une copie de [base] ; encodée en JPEG ou
+// en BMP.
+Uint8List _rendre(
+    ImageRgb base, MasqueSujet? masque, double rayon, double gain, double grain,
     {required bool jpeg}) {
+  final ImageRgb floue =
+      masque == null ? base : flouterArrierePlan(base, masque, rayon);
   final ImageRgb image =
-      ImageRgb(base.largeur, base.hauteur, Uint8List.fromList(base.octets));
+      ImageRgb(floue.largeur, floue.hauteur, Uint8List.fromList(floue.octets));
   if (gain != 1) appliquerTable(image, tableGain(gain));
   ajouterGrain(image, grain);
   final img.Image sortie = image.versImage();

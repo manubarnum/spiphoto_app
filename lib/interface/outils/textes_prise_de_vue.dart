@@ -1,6 +1,7 @@
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart'
     show ecartIL, libelleIso, libelleOuverture, libelleVitesse;
 import 'package:spiphoto_app/service/galerie_service.dart';
+import 'package:spiphoto_app/service/outils/detourage.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
 import 'package:spiphoto_app/service/outils/simulation.dart';
@@ -77,8 +78,24 @@ List<String> remarquesSimulation(
   ParametresSimulation p, {
   required ReglagesPhoto reel,
   required int images,
+  EtatDetourage? detourage,
 }) {
   return [
+    if (p.rayonFlou > 0)
+      switch (detourage) {
+        null => 'Détourage du sujet…',
+        EtatDetourage.sujet =>
+          'Flou de l\'arrière-plan simulé comme sur un appareil plein '
+              'format\u00A0: le petit capteur du téléphone n\'en donne presque '
+              'pas.',
+        EtatDetourage.aucunSujet =>
+          'Aucun sujet au premier plan\u00A0: le flou de l\'arrière-plan '
+              'n\'est pas simulé.',
+        EtatDetourage.indisponible =>
+          'Détourage indisponible pour l\'instant (module Google téléchargé '
+              'à la première utilisation, réseau requis)\u00A0: le flou de '
+              'l\'arrière-plan n\'est pas simulé.',
+      },
     if (p.vitesseNonSimulable)
       'Plus rapide que la photo (${dureeReelle(reel.duree)})\u00A0: un '
           'mouvement déjà flou ne peut pas être figé après coup. Il faut '

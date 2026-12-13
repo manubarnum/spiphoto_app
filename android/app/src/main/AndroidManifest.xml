@@ -20,6 +20,12 @@
         android:name="${applicationName}"
         android:roundIcon="@mipmap/rounded_launcher"
         android:icon="@mipmap/launcher_icon">
+        <!-- Outil prise de vue : modèle de détourage du sujet (ML Kit)
+             téléchargé par les services Google Play dès l'installation,
+             plutôt qu'à la première photo. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
         <!-- Service de localisation en arrière-plan de geolocator : inutile
              (position lue à la demande), retiré du manifeste fusionné. -->
         <service

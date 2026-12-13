@@ -272,3 +272,139 @@ ImageRgb decoderPhoto(Uint8List jpeg, {int? cote}) {
   final ImageRgb rgb = ImageRgb.depuisImage(img.bakeOrientation(image));
   return cote == null ? rgb : reduire(rgb, cote);
 }
+
+// ── Flou de l'arrière-plan ─────────────────────────────────────────────────
+
+/// Masque du sujet : pour chaque pixel, confiance de 0 (arrière-plan) à 1
+/// (sujet), ligne après ligne.
+class MasqueSujet {
+  final int largeur;
+  final int hauteur;
+  final Float32List valeurs;
+
+  MasqueSujet(this.largeur, this.hauteur, this.valeurs)
+      : assert(valeurs.length == largeur * hauteur);
+
+  /// Part de l'image occupée par le sujet (confiance > 0,5).
+  double get partSujet {
+    int n = 0;
+    for (final v in valeurs) {
+      if (v > 0.5) n++;
+    }
+    return n / valeurs.length;
+  }
+
+  /// Confiance au point ([u], [v]) en coordonnées relatives (0 à 1),
+  /// interpolée entre les quatre pixels voisins.
+  double a(double u, double v) {
+    final double x = (u * largeur - 0.5).clamp(0, largeur - 1).toDouble();
+    final double y = (v * hauteur - 0.5).clamp(0, hauteur - 1).toDouble();
+    final int x0 = x.floor(), y0 = y.floor();
+    final int x1 = min(x0 + 1, largeur - 1), y1 = min(y0 + 1, hauteur - 1);
+    final double fx = x - x0, fy = y - y0;
+    final double haut =
+        valeurs[y0 * largeur + x0] * (1 - fx) + valeurs[y0 * largeur + x1] * fx;
+    final double bas =
+        valeurs[y1 * largeur + x0] * (1 - fx) + valeurs[y1 * largeur + x1] * fx;
+    return haut * (1 - fy) + bas * fy;
+  }
+
+  /// Copie adoucie (flou boîte de [rayon] pixels du masque) : transition
+  /// progressive entre sujet et arrière-plan, sans liseré.
+  MasqueSujet adouci(int rayon) {
+    if (rayon <= 0) return this;
+    final Float32List tampon = Float32List(valeurs.length);
+    final Float32List sortie = Float32List.fromList(valeurs);
+    _boiteFloat(sortie, tampon, largeur, hauteur, rayon, horizontal: true);
+    _boiteFloat(tampon, sortie, largeur, hauteur, rayon, horizontal: false);
+    return MasqueSujet(largeur, hauteur, sortie);
+  }
+}
+
+void _boiteFloat(Float32List src, Float32List dst, int l, int h, int r,
+    {required bool horizontal}) {
+  final int lignes = horizontal ? h : l, n = horizontal ? l : h;
+  final int pas = horizontal ? 1 : l;
+  for (int ligne = 0; ligne < lignes; ligne++) {
+    final int debut = horizontal ? ligne * l : ligne;
+    double somme = 0;
+    for (int k = -r; k <= r; k++) {
+      somme += src[debut + k.clamp(0, n - 1) * pas];
+    }
+    for (int i = 0; i < n; i++) {
+      dst[debut + i * pas] = somme / (2 * r + 1);
+      somme += src[debut + min(i + r + 1, n - 1) * pas] -
+          src[debut + max(i - r, 0) * pas];
+    }
+  }
+}
+
+// Une passe de flou boîte de rayon [r] sur les trois canaux, de [src] vers
+// [dst], horizontale ou verticale. Bords prolongés.
+void _boite(Uint8List src, Uint8List dst, int l, int h, int r,
+    {required bool horizontal}) {
+  final int lignes = horizontal ? h : l, n = horizontal ? l : h;
+  final int pas = (horizontal ? 1 : l) * 3;
+  final int taille = 2 * r + 1;
+  for (int ligne = 0; ligne < lignes; ligne++) {
+    final int debut = (horizontal ? ligne * l : ligne) * 3;
+    for (int c = 0; c < 3; c++) {
+      int somme = 0;
+      for (int k = -r; k <= r; k++) {
+        somme += src[debut + k.clamp(0, n - 1) * pas + c];
+      }
+      for (int i = 0; i < n; i++) {
+        dst[debut + i * pas + c] = (somme + (taille >> 1)) ~/ taille;
+        somme += src[debut + min(i + r + 1, n - 1) * pas + c] -
+            src[debut + max(i - r, 0) * pas + c];
+      }
+    }
+  }
+}
+
+/// Copie floutée de [image] : trois passes de flou boîte, proches d'un flou
+/// gaussien d'écart-type [rayon] / 2, en temps indépendant du rayon.
+ImageRgb flouter(ImageRgb image, double rayon) {
+  final int r = (rayon / 2).round();
+  if (r <= 0) return image;
+  final int l = image.largeur, h = image.hauteur;
+  final Uint8List a = Uint8List.fromList(image.octets);
+  final Uint8List b = Uint8List(a.length);
+  for (int passe = 0; passe < 3; passe++) {
+    _boite(a, b, l, h, r, horizontal: true);
+    _boite(b, a, l, h, r, horizontal: false);
+  }
+  return ImageRgb(l, h, a);
+}
+
+/// [nette] là où [masque] voit le sujet, [floue] ailleurs, avec une
+/// transition progressive. Les deux images ont la même taille ; le masque
+/// peut être plus petit (il est agrandi).
+ImageRgb composer(ImageRgb nette, ImageRgb floue, MasqueSujet masque) {
+  final int l = nette.largeur, h = nette.hauteur;
+  final Uint8List o = Uint8List(nette.octets.length);
+  for (int y = 0; y < h; y++) {
+    final double v = (y + 0.5) / h;
+    for (int x = 0; x < l; x++) {
+      final double m = masque.a((x + 0.5) / l, v).clamp(0.0, 1.0);
+      final int p = (y * l + x) * 3;
+      for (int c = 0; c < 3; c++) {
+        o[p + c] =
+            (nette.octets[p + c] * m + floue.octets[p + c] * (1 - m)).round();
+      }
+    }
+  }
+  return ImageRgb(l, h, o);
+}
+
+/// Flou de l'arrière-plan de [image] : rayon [rayonRelatif] × grand côté,
+/// sujet gardé net selon [masque] (adouci). Inchangée sans flou.
+ImageRgb flouterArrierePlan(
+    ImageRgb image, MasqueSujet masque, double rayonRelatif) {
+  final double rayon = rayonRelatif * max(image.largeur, image.hauteur);
+  if (rayon < 1) return image;
+  // Bord adouci sur environ 1 % du grand côté du masque.
+  final MasqueSujet doux = masque
+      .adouci(max(1, (0.01 * max(masque.largeur, masque.hauteur)).round()));
+  return composer(image, flouter(image, rayon), doux);
+}

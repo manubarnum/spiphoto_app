@@ -105,7 +105,7 @@ const double dureeImageFlux = 1 / 30;
 /// deviennent excessifs. 16 images = un peu plus d'une demi-seconde.
 const int maxImagesRafale = 16;
 
-/// Rayon du flou de l'arrière-plan à f/1.4, en fraction de la largeur de
+/// Rayon du flou de l'arrière-plan à f/1.4, en fraction du grand côté de
 /// l'image : ordre de grandeur d'un portrait au 50 mm plein format.
 const double rayonFlouMax = 0.025;
 
@@ -128,7 +128,7 @@ class ParametresSimulation {
   /// mouvement flou ne peut pas être figé après coup.
   final bool vitesseNonSimulable;
 
-  /// Rayon du flou de l'arrière-plan, en fraction de la largeur (0 = net).
+  /// Rayon du flou de l'arrière-plan, en fraction du grand côté (0 = net).
   final double rayonFlou;
 
   /// Écart-type du grain ajouté, sur des niveaux de 0 à 1 (0 = aucun).

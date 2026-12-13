@@ -6,6 +6,7 @@ import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/galerie_service.dart';
 import 'package:spiphoto_app/service/outils/atelier_simulation.dart';
+import 'package:spiphoto_app/service/outils/detourage.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
 import 'package:spiphoto_app/service/outils/simulation.dart';
@@ -40,6 +41,7 @@ class _ExamenPhotoState extends State<ExamenPhoto> {
   bool _calcul = false;
   bool _aRefaire = false;
   bool _export = false;
+  EtatDetourage? _detourage;
 
   ParametresSimulation get _parametres =>
       parametresSimulation(widget.reel, _choisie);
@@ -47,6 +49,9 @@ class _ExamenPhotoState extends State<ExamenPhoto> {
   @override
   void initState() {
     super.initState();
+    _atelier.detourage().then((d) {
+      if (mounted) setState(() => _detourage = d.etat);
+    });
     _rendre();
   }
 
@@ -121,7 +126,9 @@ class _ExamenPhotoState extends State<ExamenPhoto> {
   Widget build(BuildContext context) {
     final ParametresSimulation p = _parametres;
     final List<String> remarques = remarquesSimulation(p,
-        reel: widget.reel, images: _atelier.imagesUtilisables(p));
+        reel: widget.reel,
+        images: _atelier.imagesUtilisables(p),
+        detourage: _detourage);
     return DispositionOutil(
       apercu: [_image(), _choixAvantApres()],
       reglages: [
