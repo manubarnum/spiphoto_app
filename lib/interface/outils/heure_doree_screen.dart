@@ -91,13 +91,6 @@ class _HeureDoreeScreenState extends State<HeureDoreeScreen> {
                 creneaux: c,
                 maintenant: _estAujourdhui ? _maintenant : null,
               ),
-              BoussoleDirecte(
-                azimutLever: c.azimutLever,
-                azimutCoucher: c.azimutCoucher,
-                // L'après-midi (ou un autre jour : le lever d'abord).
-                coucherAuDepart:
-                    _estAujourdhui && _maintenant.isAfter(c.midiSolaire),
-              ),
             ],
             reglages: [
               _CarteMoment(
@@ -135,6 +128,14 @@ class _HeureDoreeScreenState extends State<HeureDoreeScreen> {
                       couleur: CouleursLumiere.bleue,
                       creneau: c.bleueSoir),
                 ],
+              ),
+              // En bas : les horaires d'abord, la boussole ensuite.
+              BoussoleDirecte(
+                azimutLever: c.azimutLever,
+                azimutCoucher: c.azimutCoucher,
+                // L'après-midi (ou un autre jour : le lever d'abord).
+                coucherAuDepart:
+                    _estAujourdhui && _maintenant.isAfter(c.midiSolaire),
               ),
             ],
           );
