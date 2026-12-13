@@ -213,6 +213,11 @@ class _CalculateurExpositionScreenState
 
 /// Un réglage : − / nom et valeur / + / cadenas (mode Équivalence), puis
 /// le curseur.
+///
+/// Curseur et boutons sont orientés selon la lumière : vers la droite (+),
+/// toujours plus de lumière. L'ouverture est donc inversée (f/22 à gauche,
+/// f/1.4 à droite) : une compensation fait partir deux curseurs en sens
+/// opposé, et le mode Libre se lit dans le même sens que la jauge.
 class _LigneReglage extends StatelessWidget {
   final Reglage reglage;
   final int index;
@@ -240,9 +245,14 @@ class _LigneReglage extends StatelessWidget {
     final int dernier = reglage.nombreDeCrans - 1;
     final String nom = nomReglage(reglage);
 
+    // Position sur le curseur (0 = le moins de lumière) <-> index.
+    int versIndex(int position) =>
+        reglage.sens > 0 ? position : dernier - position;
+    final int position = versIndex(index);
+
     void pas(int sens) {
       onDebut();
-      onChanged(index + sens * crans);
+      onChanged(versIndex(position + sens * crans));
     }
 
     return Card(
@@ -255,8 +265,9 @@ class _LigneReglage extends StatelessWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.remove),
-                  tooltip: 'Diminuer : $nom',
-                  onPressed: actif && index - crans >= 0 ? () => pas(-1) : null,
+                  tooltip: 'Moins de lumière : $nom',
+                  onPressed:
+                      actif && position - crans >= 0 ? () => pas(-1) : null,
                 ),
                 Expanded(
                   child: Column(
@@ -286,9 +297,10 @@ class _LigneReglage extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.add),
-                  tooltip: 'Augmenter : $nom',
-                  onPressed:
-                      actif && index + crans <= dernier ? () => pas(1) : null,
+                  tooltip: 'Plus de lumière : $nom',
+                  onPressed: actif && position + crans <= dernier
+                      ? () => pas(1)
+                      : null,
                 ),
                 if (verrouille != null)
                   IconButton(
@@ -303,14 +315,14 @@ class _LigneReglage extends StatelessWidget {
               ],
             ),
             Slider(
-              value: index.toDouble(),
+              value: position.toDouble(),
               max: dernier.toDouble(),
               divisions: dernier ~/ crans,
               activeColor: SpiColors.olive,
               inactiveColor: context.spi.surfaceElevee,
               label: libelleReglage(reglage, index),
               onChangeStart: actif ? (_) => onDebut() : null,
-              onChanged: actif ? (v) => onChanged(v.round()) : null,
+              onChanged: actif ? (v) => onChanged(versIndex(v.round())) : null,
             ),
           ],
         ),
