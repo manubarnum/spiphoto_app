@@ -119,8 +119,8 @@ class MyAppBarAccueil extends StatelessWidget implements PreferredSizeWidget {
                         size: 26,
                       ),
                 tooltip: 'Mon compte',
-                onPressed: () =>
-                    afficherCompte(context, onMesFavoris: onMesFavoris),
+                onPressed: () => afficherCompte(context,
+                    onMesFavoris: onMesFavoris, onAccueil: onLogoTap),
               );
             },
           ),
