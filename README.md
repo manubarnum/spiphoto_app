@@ -122,7 +122,7 @@ assets/
 
 ## 📲 Téléchargement
 
-> 🧪 **Version 1.8.0 (onglet Outils et calculateur d'exposition, après les galeries des adhérents de la 1.7.0) en test interne sur le Play Store.** Une publication publique est prévue ensuite, sous un nouveau nom choisi avec les adhérents.
+> 🧪 **Version 1.9.0 (outil profondeur de champ et icône ronde, après l'onglet Outils et le calculateur d'exposition de la 1.8.0) en test interne sur le Play Store.** Une publication publique est prévue ensuite, sous un nouveau nom choisi avec les adhérents.
 
 | Public | Lien |
 |---|---|
