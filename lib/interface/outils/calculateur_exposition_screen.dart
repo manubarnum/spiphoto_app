@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart';
 import 'package:spiphoto_app/interface/outils/vignette_exposition.dart';
+import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/preferences_calculateur.dart';
 
@@ -109,41 +110,13 @@ class _CalculateurExpositionScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.spi.fond,
-      appBar: AppBar(
-        backgroundColor: context.spi.surface,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          color: context.spi.encre,
-          tooltip: 'Retour',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Calculateur d\'exposition',
-          style: TextStyle(
-            color: context.spi.encre,
-            fontSize: 15.0,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.0,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.restart_alt),
-            color: context.spi.encre,
-            tooltip: 'Revenir à f/8, 1/125, ISO 100',
-            onPressed: _reinitialiser,
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: SpiColors.olive.withValues(alpha: 0.4),
-          ),
-        ),
+      appBar: barreOutil(
+        context,
+        titre: 'Calculateur d\'exposition',
+        aideReinitialiser: 'Revenir à f/8, 1/125, ISO 100',
+        onReinitialiser: _reinitialiser,
       ),
-      body: _Disposition(
+      body: DispositionOutil(
         apercu: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -258,51 +231,6 @@ class _CalculateurExpositionScreenState
   }
 }
 
-/// Aperçu (bascule, vignette, explication ou jauge) au-dessus des réglages ;
-/// en paysage sur un écran assez large, côte à côte, pour voir l'effet d'un
-/// réglage pendant qu'on le manipule.
-class _Disposition extends StatelessWidget {
-  final List<Widget> apercu;
-  final List<Widget> reglages;
-
-  const _Disposition({required this.apercu, required this.reglages});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, contraintes) {
-      final bool colonnes = contraintes.maxWidth >= 600 &&
-          contraintes.maxWidth > contraintes.maxHeight;
-      if (!colonnes) {
-        return ListView(
-          padding: const EdgeInsets.only(top: 16, bottom: 24),
-          children: [...apercu, ...reglages],
-        );
-      }
-      return SafeArea(
-        top: false,
-        bottom: false,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(top: 12, bottom: 16),
-                children: apercu,
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(top: 8, bottom: 16),
-                children: reglages,
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-}
-
 /// Un réglage : − / nom et valeur / + / cadenas (mode Équivalence), puis
 /// le curseur.
 ///
@@ -347,79 +275,30 @@ class _LigneReglage extends StatelessWidget {
       onChanged(versIndex(position + sens * crans));
     }
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 16),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.remove),
-                  tooltip: 'Moins de lumière\u00A0: $nom',
-                  onPressed:
-                      actif && position - crans >= 0 ? () => pas(-1) : null,
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text(
-                        nom.toUpperCase(),
-                        style: TextStyle(
-                          color: context.spi.encreSecondaire,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2.0,
-                        ),
-                      ),
-                      Text(
-                        libelleReglage(reglage, index),
-                        style: TextStyle(
-                          color: actif
-                              ? context.spi.encre
-                              : context.spi.encreTertiaire,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Plus de lumière\u00A0: $nom',
-                  onPressed: actif && position + crans <= dernier
-                      ? () => pas(1)
-                      : null,
-                ),
-                if (verrouille != null)
-                  IconButton(
-                    icon: Icon(verrouille! ? Icons.lock : Icons.lock_open),
-                    color: verrouille!
-                        ? context.spi.mauve
-                        : context.spi.encreTertiaire,
-                    tooltip: verrouille!
-                        ? '$nom verrouillé'
-                        : 'Verrouiller\u00A0: $nom',
-                    onPressed: onVerrouiller,
-                  ),
-              ],
+    return CarteReglage(
+      nom: nom,
+      valeur: libelleReglage(reglage, index),
+      actif: actif,
+      curseur: position.toDouble(),
+      max: dernier.toDouble(),
+      divisions: dernier ~/ crans,
+      etiquetteCurseur: libelleReglage(reglage, index),
+      aideMoins: 'Moins de lumière\u00A0: $nom',
+      aidePlus: 'Plus de lumière\u00A0: $nom',
+      onMoins: position - crans >= 0 ? () => pas(-1) : null,
+      onPlus: position + crans <= dernier ? () => pas(1) : null,
+      onDebut: onDebut,
+      onCurseur: (v) => onChanged(versIndex(v.round())),
+      action: verrouille == null
+          ? null
+          : IconButton(
+              icon: Icon(verrouille! ? Icons.lock : Icons.lock_open),
+              color:
+                  verrouille! ? context.spi.mauve : context.spi.encreTertiaire,
+              tooltip:
+                  verrouille! ? '$nom verrouillé' : 'Verrouiller\u00A0: $nom',
+              onPressed: onVerrouiller,
             ),
-            Slider(
-              value: position.toDouble(),
-              max: dernier.toDouble(),
-              divisions: dernier ~/ crans,
-              activeColor: SpiColors.olive,
-              inactiveColor: context.spi.surfaceElevee,
-              label: libelleReglage(reglage, index),
-              onChangeStart: actif ? (_) => onDebut() : null,
-              onChanged: actif ? (v) => onChanged(versIndex(v.round())) : null,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

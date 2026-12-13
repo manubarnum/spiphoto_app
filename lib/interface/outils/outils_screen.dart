@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/calculateur_exposition_screen.dart';
+import 'package:spiphoto_app/interface/outils/profondeur_champ_screen.dart';
 
 /// Onglet « Outils » : outils pédagogiques de prise de vue, calculés dans
 /// l'appli (ni réseau, ni compte).
@@ -48,11 +49,14 @@ class OutilsScreen extends StatelessWidget {
             builder: (_) => const CalculateurExpositionScreen(),
           )),
         ),
-        const _CarteOutil(
+        _CarteOutil(
           icone: Icons.center_focus_strong_outlined,
           titre: 'Profondeur de champ',
           description: 'La zone de netteté selon l\'ouverture, la focale et '
-              'la distance.',
+              'la distance, et l\'hyperfocale.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const ProfondeurChampScreen(),
+          )),
         ),
       ],
     );

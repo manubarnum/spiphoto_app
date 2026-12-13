@@ -13,7 +13,7 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 - 🖥️ **Fond d'écran avec aperçu** — choix de l'écran (accueil, verrouillage ou les deux), recadrage (zoom et déplacement) dans une maquette aux proportions du téléphone, puis pose
 - ❤️ **Mes favoris** — les photos mises en favori, de la plus récente à la plus ancienne, synchronisées en temps réel
 - 👥 **Le Club** — les photos préférées des membres, triables par nombre de favoris ou par date, avec les membres qui les ont choisies ; en tête, un bandeau annonce le prochain rendez-vous du club (un tap ouvre l'agenda, la croix le masque)
-- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Sans réseau ni compte. Profondeur de champ à venir
+- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Sans réseau ni compte
 - 📅 **Agenda du Club** — les rendez-vous à venir du calendrier Google du club, regroupés par mois, avec description dépliable et lieu ouvert dans l'application de cartes ; les événements récurrents et sur plusieurs jours sont pris en charge
 - 👤 **Compte** — connexion Google réservée aux comptes **@spiphoto.fr**, depuis l'icône en haut à droite
 - 🌗 **Mode jour / nuit** — même palette et même comportement que le site : suit le réglage du téléphone, puis garde le choix de l'utilisateur
@@ -34,7 +34,7 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 | `http` | Appels à l'API WordPress (images fournies par le champ `spi_images`) |
 | `extended_image` | Visionneuse avec zoom et cache des images |
 | `share_plus` | Partage natif d'images |
-| `shared_preferences` | Mémorisation du mode jour / nuit, des sources et du pas du calculateur |
+| `shared_preferences` | Mémorisation du mode jour / nuit, des sources, du pas du calculateur et du format de capteur |
 | `url_launcher` | Ouverture du site du club et des lieux dans l'app de cartes |
 
 ---
@@ -66,13 +66,19 @@ lib/
 │   ├── connexion_requise.dart         # Invitation à se connecter
 │   └── outils/
 │       ├── outils_screen.dart         # Onglet Outils : liste des outils
+│       ├── widgets_outils.dart        # Barre, disposition et cartes de réglage communes
 │       ├── calculateur_exposition_screen.dart  # Calculateur d'exposition
 │       ├── vignette_exposition.dart   # Illustration dessinée des effets des réglages
-│       └── textes_exposition.dart     # Textes du calculateur (fonctions pures)
+│       ├── textes_exposition.dart     # Textes du calculateur (fonctions pures)
+│       ├── profondeur_champ_screen.dart  # Profondeur de champ
+│       ├── schema_profondeur.dart     # Schéma de la zone nette
+│       └── textes_profondeur.dart     # Textes de la profondeur de champ (fonctions pures)
 └── service/
     ├── outils/
     │   ├── exposition.dart            # Calcul d'exposition en tiers d'IL (Dart pur)
-    │   └── preferences_calculateur.dart  # Pas de réglage mémorisé
+    │   ├── preferences_calculateur.dart  # Pas de réglage mémorisé
+    │   ├── profondeur_champ.dart      # Zone nette et hyperfocale (Dart pur)
+    │   └── preferences_profondeur.dart   # Format de capteur mémorisé
     ├── sources/
     │   ├── modeles.dart               # Album, PageAlbums, SourceConfig, Categorie
     │   ├── source_photos.dart         # Interface commune des sources de photos
@@ -94,6 +100,8 @@ test/
 ├── agenda_service_test.dart           # Lecture du calendrier iCal
 ├── exposition_test.dart               # Calcul d'exposition, effets, mode du boîtier
 ├── textes_exposition_test.dart        # Textes du calculateur
+├── profondeur_champ_test.dart         # Zone nette, hyperfocale, changement de format
+├── textes_profondeur_test.dart        # Textes de la profondeur de champ
 ├── favorites_service_test.dart        # Favoris et fiches du Club
 ├── image_wp_info_test.dart            # Modèle des images WordPress
 ├── sources_test.dart                  # Sources de photos (modèles, spiphoto.fr)
