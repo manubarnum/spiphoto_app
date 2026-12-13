@@ -123,3 +123,16 @@ String messageEnregistrement(ResultatEnregistrement r) => switch (r) {
 String legendePartage(Exposition e) =>
     'Simulation SPIPHOTO : ${libelleOuverture(e.ouverture)} · '
     '${libelleVitesse(e.vitesse)} · ${libelleIso(e.iso)}';
+
+/// Outil d'où viennent les réglages de départ.
+enum OrigineReglages { calculateur, profondeur }
+
+/// Rappel, sous les réglages, de leur origine.
+String texteOrigine(OrigineReglages origine) => switch (origine) {
+      OrigineReglages.calculateur =>
+        'Ouverture et vitesse reprises du calculateur, ISO ajusté à '
+            'l\'exposition de la photo.',
+      OrigineReglages.profondeur =>
+        'Ouverture reprise de la profondeur de champ, ISO ajusté à '
+            'l\'exposition de la photo.',
+    };

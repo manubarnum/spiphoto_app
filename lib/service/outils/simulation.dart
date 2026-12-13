@@ -96,6 +96,26 @@ class ReglagesPhoto {
   String toString() => 'ReglagesPhoto(f/$ouverture, ${duree}s, ISO $iso)';
 }
 
+/// Réglages de départ venus d'un autre outil : [ouverture] et [vitesse]
+/// (index des tables) remplacent ceux de la photo quand ils sont donnés,
+/// et l'ISO compense, comme un ISO auto, pour garder l'exposition de la
+/// photo décalée de [ecartEnTiers] (écart du mode Libre du calculateur).
+/// L'ISO est borné à sa table : l'écart obtenu peut alors différer.
+Exposition departSouhaite(
+  ReglagesPhoto reel, {
+  int? ouverture,
+  int? vitesse,
+  int ecartEnTiers = 0,
+}) {
+  Exposition e = reel.versExposition();
+  if (ouverture == null && vitesse == null && ecartEnTiers == 0) return e;
+  if (ouverture != null) e = e.avec(Reglage.ouverture, ouverture);
+  if (vitesse != null) e = e.avec(Reglage.vitesse, vitesse);
+  // Chaque cran d'ISO ajoute un tiers d'IL.
+  final int iso = e.iso + ecartEnTiers - reel.ecartEnTiers(e);
+  return e.avec(Reglage.iso, iso.clamp(0, sensibilites.length - 1));
+}
+
 // ── Paramètres des effets ───────────────────────────────────────────────────
 
 /// Durée d'une image du flux du viseur (30 images par seconde).

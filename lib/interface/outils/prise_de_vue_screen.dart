@@ -4,6 +4,7 @@ import 'package:spiphoto_app/interface/outils/examen_photo.dart';
 import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
+import 'package:spiphoto_app/service/outils/simulation.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 
 /// Outil Prise de vue : viseur, prise de la photo, puis (étapes suivantes)
@@ -12,7 +13,24 @@ import 'package:spiphoto_app/spi_colors.dart';
 /// par-dessus : TickerMode), l'appli au premier plan et aucune photo en
 /// cours d'examen.
 class PriseDeVueScreen extends StatefulWidget {
-  const PriseDeVueScreen({super.key});
+  /// Outil qui a ouvert la prise de vue avec ses réglages ; null depuis la
+  /// liste des outils (départ aux réglages de la photo).
+  final OrigineReglages? origine;
+
+  /// Index des tables d'exposition.dart repris de l'outil d'origine.
+  final int? ouverture;
+  final int? vitesse;
+
+  /// Écart voulu avec l'exposition de la photo (mode Libre du calculateur).
+  final int ecartEnTiers;
+
+  const PriseDeVueScreen({
+    super.key,
+    this.origine,
+    this.ouverture,
+    this.vitesse,
+    this.ecartEnTiers = 0,
+  });
 
   @override
   State<PriseDeVueScreen> createState() => _PriseDeVueScreenState();
@@ -180,7 +198,17 @@ class _PriseDeVueScreenState extends State<PriseDeVueScreen> {
   Widget _examen(PhotoPrise photo) {
     if (photo.reglages != null) {
       return ExamenPhoto(
-          photo: photo, reel: photo.reglages!, onReprendre: _reprendre);
+        photo: photo,
+        reel: photo.reglages!,
+        depart: departSouhaite(
+          photo.reglages!,
+          ouverture: widget.ouverture,
+          vitesse: widget.vitesse,
+          ecartEnTiers: widget.ecartEnTiers,
+        ),
+        origine: widget.origine,
+        onReprendre: _reprendre,
+      );
     }
     // Sans réglages réels, pas de simulation : la photo seule.
     return _avecCommandes(

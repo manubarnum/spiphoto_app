@@ -127,4 +127,10 @@ void main() {
     expect(GalerieService.nomFichier(DateTime(2026, 12, 3, 9, 5, 7)),
         'SPIPHOTO_simulation_20261203_090507.jpg');
   });
+
+  test('origine des réglages', () {
+    expect(texteOrigine(OrigineReglages.calculateur), contains('calculateur'));
+    expect(texteOrigine(OrigineReglages.profondeur),
+        contains('profondeur de champ'));
+  });
 }

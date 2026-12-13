@@ -155,4 +155,34 @@ void main() {
           closeTo(grainMax, 1e-9));
     });
   });
+
+  group('departSouhaite', () {
+    test('sans souhait : réglages de la photo', () {
+      expect(departSouhaite(photo), photo.versExposition());
+    });
+
+    test('ouverture et vitesse reprises, ISO compensé', () {
+      // f/8 et 1/30 : −4 IL 1/3 par l'ouverture, +2 IL par la vitesse.
+      final e = departSouhaite(photo,
+          ouverture: iOuverture(8), vitesse: iVitesse('1/30'));
+      expect(e.ouverture, iOuverture(8));
+      expect(e.vitesse, iVitesse('1/30'));
+      expect(photo.ecartEnTiers(e), 0);
+      expect(sensibilites[e.iso], 500);
+    });
+
+    test('écart du mode Libre conservé', () {
+      final e =
+          departSouhaite(photo, ouverture: iOuverture(4), ecartEnTiers: 3);
+      expect(photo.ecartEnTiers(e), 3);
+    });
+
+    test('ISO en butée : écart non nul', () {
+      // f/22 au 1/4000 : il faudrait bien plus que ISO 25 600.
+      final e =
+          departSouhaite(photo, ouverture: ouvertures.length - 1, vitesse: 0);
+      expect(e.iso, sensibilites.length - 1);
+      expect(photo.ecartEnTiers(e), isNegative);
+    });
+  });
 }

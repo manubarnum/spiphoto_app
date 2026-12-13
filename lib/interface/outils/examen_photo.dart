@@ -19,12 +19,18 @@ import 'package:spiphoto_app/spi_colors.dart';
 class ExamenPhoto extends StatefulWidget {
   final PhotoPrise photo;
   final ReglagesPhoto reel;
+
+  /// Réglages de départ (ceux de la photo, ou repris d'un autre outil).
+  final Exposition depart;
+  final OrigineReglages? origine;
   final VoidCallback onReprendre;
 
   const ExamenPhoto({
     super.key,
     required this.photo,
     required this.reel,
+    required this.depart,
+    this.origine,
     required this.onReprendre,
   });
 
@@ -35,7 +41,7 @@ class ExamenPhoto extends StatefulWidget {
 class _ExamenPhotoState extends State<ExamenPhoto> {
   late final AtelierSimulation _atelier =
       AtelierSimulation(jpeg: widget.photo.jpeg, rafale: widget.photo.rafale);
-  late Exposition _choisie = widget.reel.versExposition();
+  late Exposition _choisie = widget.depart;
   Uint8List? _apercu;
   bool _avant = false;
   bool _calcul = false;
@@ -133,6 +139,7 @@ class _ExamenPhotoState extends State<ExamenPhoto> {
       apercu: [_image(), _choixAvantApres()],
       reglages: [
         for (final r in Reglage.values) _carte(r),
+        if (widget.origine != null) _ligneTexte(texteOrigine(widget.origine!)),
         _ligneTexte(libelleEcartPhoto(p.ecartEnTiers),
             couleur: context.spi.encre, gras: true),
         for (final remarque in remarques) _ligneTexte(remarque),

@@ -2,8 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/prise_de_vue_screen.dart';
 import 'package:spiphoto_app/interface/outils/schema_profondeur.dart';
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart';
+import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart'
+    show OrigineReglages;
 import 'package:spiphoto_app/interface/outils/textes_profondeur.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
@@ -198,6 +201,14 @@ class _ProfondeurChampScreenState extends State<ProfondeurChampScreen> {
             onMoins: plusPres != null ? () => _changerDistance(plusPres) : null,
             onPlus: plusLoin != null ? () => _changerDistance(plusLoin) : null,
             onCurseur: (v) => _changerDistance(_depuisCurseur(v)),
+          ),
+          BoutonEssayerPhoto(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => PriseDeVueScreen(
+                origine: OrigineReglages.profondeur,
+                ouverture: _ouverture,
+              ),
+            )),
           ),
         ],
       ),
