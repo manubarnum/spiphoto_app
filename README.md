@@ -13,7 +13,7 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 - 🖥️ **Fond d'écran avec aperçu** — choix de l'écran (accueil, verrouillage ou les deux), recadrage (zoom et déplacement) dans une maquette aux proportions du téléphone, puis pose
 - ❤️ **Mes favoris** — les photos mises en favori, de la plus récente à la plus ancienne, synchronisées en temps réel
 - 👥 **Le Club** — les photos préférées des membres, triables par nombre de favoris ou par date, avec les membres qui les ont choisies ; en tête, un bandeau annonce le prochain rendez-vous du club (un tap ouvre l'agenda, la croix le masque)
-- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Sans réseau ni compte
+- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Heure dorée et heure bleue : pour un lieu (position du téléphone, commune recherchée ou lieu enregistré) et une date, frise de la journée, créneaux du matin et du soir, lever et coucher avec la direction du soleil, et une boussole en direct pour faire face au lever ou au coucher. Sans compte ; seule la recherche d'une commune utilise le réseau
 - 📅 **Agenda du Club** — les rendez-vous à venir du calendrier Google du club, regroupés par mois, avec description dépliable et lieu ouvert dans l'application de cartes ; les événements récurrents et sur plusieurs jours sont pris en charge
 - 👤 **Compte** — connexion Google réservée aux comptes **@spiphoto.fr**, depuis l'icône en haut à droite
 - 🌗 **Mode jour / nuit** — même palette et même comportement que le site : suit le réglage du téléphone, puis garde le choix de l'utilisateur
@@ -34,7 +34,9 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 | `http` | Appels à l'API WordPress (images fournies par le champ `spi_images`) |
 | `extended_image` | Visionneuse avec zoom et cache des images |
 | `share_plus` | Partage natif d'images |
-| `shared_preferences` | Mémorisation du mode jour / nuit, des sources, du pas du calculateur et du format de capteur |
+| `shared_preferences` | Mémorisation du mode jour / nuit, des sources, du pas du calculateur, du format de capteur et des lieux de l'outil heure dorée |
+| `geolocator` | Position approximative du téléphone (outil heure dorée), lue à la demande et jamais transmise |
+| Géoplateforme (IGN, ex-API Adresse) | Recherche d'une commune par son nom (outil heure dorée), sans clé |
 | `url_launcher` | Ouverture du site du club et des lieux dans l'app de cartes |
 
 ---
@@ -72,13 +74,22 @@ lib/
 │       ├── textes_exposition.dart     # Textes du calculateur (fonctions pures)
 │       ├── profondeur_champ_screen.dart  # Profondeur de champ
 │       ├── schema_profondeur.dart     # Schéma de la zone nette
-│       └── textes_profondeur.dart     # Textes de la profondeur de champ (fonctions pures)
+│       ├── textes_profondeur.dart     # Textes de la profondeur de champ (fonctions pures)
+│       ├── heure_doree_screen.dart    # Heure dorée et heure bleue
+│       ├── frise_soleil.dart          # Frise de la journée et flèche de direction
+│       ├── choix_lieu.dart            # Choix du lieu (position, recherche, lieux enregistrés)
+│       ├── boussole_directe.dart      # Boussole en direct (cadran, consigne, étalonnage)
+│       └── textes_soleil.dart         # Textes de l'heure dorée (fonctions pures)
 └── service/
     ├── outils/
     │   ├── exposition.dart            # Calcul d'exposition en tiers d'IL (Dart pur)
     │   ├── preferences_calculateur.dart  # Pas de réglage mémorisé
     │   ├── profondeur_champ.dart      # Zone nette et hyperfocale (Dart pur)
-    │   └── preferences_profondeur.dart   # Format de capteur mémorisé
+    │   ├── preferences_profondeur.dart   # Format de capteur mémorisé
+    │   ├── soleil.dart                # Position du soleil, heure dorée et heure bleue (NOAA, Dart pur)
+    │   ├── lieux.dart                 # Lieux : modèle, réponses de la Géoplateforme, fuseaux
+    │   ├── lieux_service.dart         # Lieu courant, lieux enregistrés, recherche, position
+    │   └── boussole.dart              # Lecture de la boussole native (EventChannel)
     ├── sources/
     │   ├── modeles.dart               # Album, PageAlbums, SourceConfig, Categorie
     │   ├── source_photos.dart         # Interface commune des sources de photos
@@ -96,19 +107,24 @@ lib/
     └── wallpaper_service.dart         # Fond d'écran (MethodChannel Android)
 
 android/app/src/main/kotlin/.../MainActivity.kt   # Pose du fond d'écran (recadrage), moteur Flutter en cache
+android/app/src/main/kotlin/.../Boussole.kt       # Cap du téléphone pour la boussole en direct
 test/
 ├── agenda_service_test.dart           # Lecture du calendrier iCal
 ├── exposition_test.dart               # Calcul d'exposition, effets, mode du boîtier
 ├── textes_exposition_test.dart        # Textes du calculateur
 ├── profondeur_champ_test.dart         # Zone nette, hyperfocale, changement de format
 ├── textes_profondeur_test.dart        # Textes de la profondeur de champ
+├── soleil_test.dart                   # Heure dorée et bleue (Forges-les-Eaux, régions polaires)
+├── lieux_test.dart                    # Lieux, réponses de la Géoplateforme, heure de Paris
+├── textes_soleil_test.dart            # Textes de l'heure dorée
+├── boussole_test.dart                 # Boussole : événements natifs, angle relatif, consignes
 ├── favorites_service_test.dart        # Favoris et fiches du Club
 ├── image_wp_info_test.dart            # Modèle des images WordPress
 ├── sources_test.dart                  # Sources de photos (modèles, spiphoto.fr)
 ├── source_lychee_test.dart            # Source Lychee (réponses réelles dans fixtures/)
 ├── sources_service_test.dart          # Sources choisies et galeries d'adhérents
 ├── source_piwigo_test.dart            # Source Piwigo (réponses réelles dans fixtures/)
-├── fixtures/                          # Réponses JSON publiques des galeries
+├── fixtures/                          # Réponses JSON publiques (galeries, Géoplateforme)
 └── theme_service_test.dart            # Mode jour / nuit
 
 firestore_test/                        # Règles Firestore testées dans l'émulateur (Node)

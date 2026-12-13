@@ -338,9 +338,14 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
   }
 
   // Un onglet jamais ouvert reste vide ; une fois ouvert, il est conservé.
+  // Hors de l'onglet affiché, TickerMode coupe les animations, et les
+  // écrans qui le lisent (boussole) arrêtent leurs capteurs.
   Widget _onglet(int index, Widget child) {
     return _ongletsVisites.contains(index)
-        ? _buildNavigator(index, child)
+        ? TickerMode(
+            enabled: index == _currentIndex,
+            child: _buildNavigator(index, child),
+          )
         : const SizedBox.shrink();
   }
 
