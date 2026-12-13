@@ -98,4 +98,33 @@ void main() {
       expect(a == c, isFalse);
     });
   });
+
+  group('décalage horaire', () {
+    test('heure de Paris : changements d\'heure 2026', () {
+      // Heure d'été du dimanche 29 mars au dimanche 25 octobre 2026.
+      expect(
+          Lieu.decalageParis(DateTime(2026, 3, 28)), const Duration(hours: 1));
+      expect(
+          Lieu.decalageParis(DateTime(2026, 3, 29)), const Duration(hours: 2));
+      expect(
+          Lieu.decalageParis(DateTime(2026, 10, 24)), const Duration(hours: 2));
+      expect(
+          Lieu.decalageParis(DateTime(2026, 10, 25)), const Duration(hours: 1));
+      expect(
+          Lieu.decalageParis(DateTime(2027, 3, 28)), const Duration(hours: 2));
+    });
+
+    test('communes et position', () {
+      final DateTime hiver = DateTime(2026, 12, 21);
+      expect(LieuxService.lieuParDefaut.decalageHoraire(hiver),
+          const Duration(hours: 1));
+      const Lieu cayenne = Lieu(
+          nom: 'Cayenne', codePostal: '97300', latitude: 4.9, longitude: -52.3);
+      expect(cayenne.decalageHoraire(hiver), const Duration(hours: -3));
+      const Lieu inconnu =
+          Lieu(nom: 'X', codePostal: '97500', latitude: 46.8, longitude: -56.2);
+      expect(inconnu.decalageHoraire(hiver), isNull);
+      expect(Lieu.position(49.6, 1.5).decalageHoraire(hiver), isNull);
+    });
+  });
 }

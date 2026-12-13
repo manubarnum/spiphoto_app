@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/calculateur_exposition_screen.dart';
+import 'package:spiphoto_app/interface/outils/heure_doree_screen.dart';
 import 'package:spiphoto_app/interface/outils/profondeur_champ_screen.dart';
 
 /// Onglet « Outils » : outils pédagogiques de prise de vue, calculés dans
@@ -56,6 +57,15 @@ class OutilsScreen extends StatelessWidget {
               'la distance, et l\'hyperfocale.',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const ProfondeurChampScreen(),
+          )),
+        ),
+        _CarteOutil(
+          icone: Icons.wb_twilight,
+          titre: 'Heure dorée et heure bleue',
+          description: 'Les plus belles lumières du jour\u00A0: quand et dans '
+              'quelle direction, selon le lieu et la date.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const HeureDoreeScreen(),
           )),
         ),
       ],

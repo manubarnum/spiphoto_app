@@ -106,6 +106,52 @@ class Lieu {
     return lieux;
   }
 
+  /// Décalage horaire légal du lieu le [jour], pour une commune de la
+  /// recherche (France) : heure de Paris en métropole et en Corse, fuseau
+  /// fixe outre-mer d'après le code postal. Null pour la position du
+  /// téléphone (supposée à l'heure du téléphone) ou un code inconnu.
+  Duration? decalageHoraire(DateTime jour) {
+    if (estPosition) return null;
+    final String? cp = codePostal;
+    if (cp == null || cp.length < 3) return null;
+    final Duration? outreMer = _fuseauxOutreMer[cp.substring(0, 3)];
+    if (outreMer != null) return outreMer;
+    if (cp.startsWith('97') || cp.startsWith('98')) {
+      // Monaco (980) suit l'heure de Paris ; autres codes inconnus.
+      if (!cp.startsWith('980')) return null;
+    }
+    return decalageParis(jour);
+  }
+
+  /// Fuseaux d'outre-mer sans heure d'été (Saint-Pierre-et-Miquelon, qui
+  /// en a une, est laissé de côté : pas d'avertissement).
+  static const Map<String, Duration> _fuseauxOutreMer = {
+    '971': Duration(hours: -4), // Guadeloupe
+    '972': Duration(hours: -4), // Martinique
+    '973': Duration(hours: -3), // Guyane
+    '974': Duration(hours: 4), // La Réunion
+    '976': Duration(hours: 3), // Mayotte
+    '977': Duration(hours: -4), // Saint-Barthélemy
+    '978': Duration(hours: -4), // Saint-Martin
+    '986': Duration(hours: 12), // Wallis-et-Futuna
+    '987': Duration(hours: -10), // Polynésie (Tahiti)
+    '988': Duration(hours: 11), // Nouvelle-Calédonie
+  };
+
+  /// Heure de Paris le [jour] (à midi UTC) : +2 h du dernier dimanche de
+  /// mars au dernier dimanche d'octobre (changement à 1 h UTC), +1 h sinon.
+  static Duration decalageParis(DateTime jour) {
+    final DateTime midi = DateTime.utc(jour.year, jour.month, jour.day, 12);
+    DateTime dernierDimanche(int mois) {
+      final DateTime fin = DateTime.utc(jour.year, mois + 1, 0, 1);
+      return fin.subtract(Duration(days: fin.weekday % 7));
+    }
+
+    final bool ete = !midi.isBefore(dernierDimanche(3)) &&
+        midi.isBefore(dernierDimanche(10));
+    return Duration(hours: ete ? 2 : 1);
+  }
+
   /// Même lieu : même nom et code postal, coordonnées à 0,001° près.
   @override
   bool operator ==(Object other) =>

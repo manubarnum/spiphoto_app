@@ -192,7 +192,10 @@ class LieuxService {
     } on PermissionDeniedException {
       return const ResultatPosition(EtatPosition.refusee);
     } on LocationServiceDisabledException {
-      return const ResultatPosition(EtatPosition.desactivee);
+      // Localisation active, mais l'utilisateur a refusé la « précision
+      // de la localisation » que proposent les services Google : sans
+      // elle, pas de position approximative.
+      return const ResultatPosition(EtatPosition.indisponible);
     } catch (_) {
       return const ResultatPosition(EtatPosition.indisponible);
     }
