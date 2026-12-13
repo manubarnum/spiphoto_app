@@ -52,3 +52,6 @@ android/key.properties
 design_handoff/
 # Widget Preview related
 .widget_preview/
+
+# Réglages locaux de Dart & Flutter DevTools
+devtools_options.yaml
