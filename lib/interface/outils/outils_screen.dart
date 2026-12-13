@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/calculateur_exposition_screen.dart';
 import 'package:spiphoto_app/interface/outils/heure_doree_screen.dart';
+import 'package:spiphoto_app/interface/outils/prise_de_vue_screen.dart';
 import 'package:spiphoto_app/interface/outils/profondeur_champ_screen.dart';
 
 /// Onglet « Outils » : outils pédagogiques de prise de vue, calculés dans
@@ -66,6 +67,15 @@ class OutilsScreen extends StatelessWidget {
               'quelle direction, selon le lieu et la date.',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const HeureDoreeScreen(),
+          )),
+        ),
+        _CarteOutil(
+          icone: Icons.photo_camera_outlined,
+          titre: 'Prise de vue',
+          description: 'Prenez une photo et voyez l\'effet de vos réglages '
+              'sur l\'image\u00A0: flou, filé, grain, exposition.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const PriseDeVueScreen(),
           )),
         ),
       ],
