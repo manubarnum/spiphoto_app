@@ -29,8 +29,12 @@ dev_dependencies:
 
 flutter_icons:
   android: "launcher_icon"
-  ios: true
-  image_path: "assets/icons/mon_logo1.png"
+  ios: false   # appli Android uniquement : ne pas regénérer les icônes iOS
+  image_path: "assets/icons/mon_logo.png"
+  # Icône adaptative (Android 8+) : le lanceur la découpe à sa forme (ronde le
+  # plus souvent). La photo garde la marge par défaut pour rester entière.
+  adaptive_icon_background: "#345222"
+  adaptive_icon_foreground: "assets/icons/mon_logo.png"
 
 # ── Flutter ───────────────────────────────────────────────────────────────────
 flutter:
