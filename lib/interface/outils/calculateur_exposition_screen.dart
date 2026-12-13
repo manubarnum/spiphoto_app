@@ -162,6 +162,32 @@ class _CalculateurExpositionScreenState
               onSelectionChanged: (choix) => _changerMode(choix.first),
             ),
           ),
+          // Légende des boutons : le + de l'ouverture fait baisser le nombre
+          // affiché (f/8 → f/5.6), à dire autrement que par une infobulle.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(
+                color: context.spi.encreSecondaire,
+                fontSize: 12,
+              ),
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  color: context.spi.encreSecondaire,
+                  size: 16,
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.remove),
+                    Text(' moins de lumière   ·   '),
+                    Icon(Icons.add),
+                    Text(' plus de lumière'),
+                  ],
+                ),
+              ),
+            ),
+          ),
           // Le retour (explication ou jauge) reste en haut, toujours visible
           // pendant que l'on manipule les réglages.
           if (_mode == _Mode.equivalence)
