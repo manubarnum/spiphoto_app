@@ -50,3 +50,5 @@ android/key.properties
 
 # Maquettes de la refonte (références, hors code de l'app)
 design_handoff/
+# Widget Preview related
+.widget_preview/
