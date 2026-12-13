@@ -56,6 +56,8 @@ void main() {
     // f/22 : aucun flou d'arrière-plan, donc aucune remarque de détourage.
     final depart =
         photo.versExposition().avec(Reglage.ouverture, ouvertures.length - 1);
+    // ISO au milieu de sa table : pas de remarque de butée.
+    final horsButee = depart.avec(Reglage.iso, 12);
 
     test('écart avec la photo', () {
       expect(libelleEcartPhoto(0), 'Même exposition que la photo');
@@ -66,28 +68,33 @@ void main() {
     test('aucune remarque aux réglages de la photo', () {
       expect(
           remarquesSimulation(parametresSimulation(photo, depart),
-              reel: photo, images: 1),
+              reel: photo, choisie: depart, images: 1),
           isEmpty);
     });
 
     test('vitesse plus rapide : non simulable', () {
       final p = parametresSimulation(
           photo, depart.avec(Reglage.vitesse, depart.vitesse - 3));
-      final r = remarquesSimulation(p, reel: photo, images: 1);
+      final r =
+          remarquesSimulation(p, reel: photo, choisie: horsButee, images: 1);
       expect(r.single, contains('1/125 s'));
     });
 
     test('pose longue sans images du viseur', () {
       final p = parametresSimulation(
           photo, depart.avec(Reglage.vitesse, vitesses.length - 1));
-      expect(remarquesSimulation(p, reel: photo, images: 0).single,
+      expect(
+          remarquesSimulation(p, reel: photo, choisie: horsButee, images: 0)
+              .single,
           contains('pas simulée'));
     });
 
     test('pose longue plafonnée', () {
       final p = parametresSimulation(
           photo, depart.avec(Reglage.vitesse, vitesses.length - 1));
-      expect(remarquesSimulation(p, reel: photo, images: 16).single,
+      expect(
+          remarquesSimulation(p, reel: photo, choisie: horsButee, images: 16)
+              .single,
           'Pose longue simulée sur 0,5 s au plus (16 images du viseur).');
     });
 
@@ -96,17 +103,44 @@ void main() {
           photo,
           depart.avec(
               Reglage.vitesse, vitesses.indexWhere((v) => v.$1 == '1/8')));
-      expect(remarquesSimulation(p, reel: photo, images: p.images), isEmpty);
+      expect(
+          remarquesSimulation(p,
+              reel: photo, choisie: horsButee, images: p.images),
+          isEmpty);
     });
 
     test('flou de l\'arrière-plan selon le détourage', () {
       final p = parametresSimulation(photo, photo.versExposition());
-      String remarque(EtatDetourage? d) =>
-          remarquesSimulation(p, reel: photo, images: 1, detourage: d).single;
+      String remarque(EtatDetourage? d) => remarquesSimulation(p,
+              reel: photo, choisie: horsButee, images: 1, detourage: d)
+          .single;
       expect(remarque(null), 'Détourage du sujet…');
       expect(remarque(EtatDetourage.sujet), contains('plein format'));
       expect(remarque(EtatDetourage.aucunSujet), contains('n\'est pas simulé'));
       expect(remarque(EtatDetourage.indisponible), contains('réseau'));
+    });
+
+    test('ISO au maximum : lumière manquante (photo à f/1.5, 1/50, ISO 721)',
+        () {
+      const interieur = ReglagesPhoto(ouverture: 1.5, duree: 1 / 50, iso: 721);
+      final e = departSouhaite(interieur, ouverture: 0, vitesse: 0);
+      final p = parametresSimulation(interieur, e);
+      expect(sensibilites[e.iso], 25600);
+      expect(p.ecartEnTiers, -3);
+      expect(
+          remarquesSimulation(p, reel: interieur, choisie: e, images: 1),
+          contains('ISO au maximum\u00A0: il manque 1\u00A0IL de lumière pour '
+              'ces réglages. Ouvrez davantage ou posez plus longtemps.'));
+    });
+
+    test('ISO au minimum : lumière en trop', () {
+      final reels = photo.versExposition(); // ISO 100, au minimum
+      final e = reels.avec(Reglage.vitesse, reels.vitesse + 6);
+      final p = parametresSimulation(photo, e);
+      expect(
+          remarquesSimulation(p, reel: photo, choisie: e, images: 1),
+          contains(startsWith(
+              'ISO au minimum\u00A0: 2\u00A0IL de lumière en trop')));
     });
 
     test('enregistrement', () {

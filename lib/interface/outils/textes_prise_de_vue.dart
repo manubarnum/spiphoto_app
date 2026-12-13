@@ -1,5 +1,5 @@
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart'
-    show ecartIL, libelleIso, libelleOuverture, libelleVitesse;
+    show ecartIL, libelleIso, libelleOuverture, libelleVitesse, quantiteIL;
 import 'package:spiphoto_app/service/galerie_service.dart';
 import 'package:spiphoto_app/service/outils/detourage.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
@@ -73,14 +73,24 @@ String libelleEcartPhoto(int tiers) => switch (tiers.sign) {
     };
 
 /// Remarques sur ce que la simulation ne peut pas montrer. [images] est
-/// le nombre d'images du viseur réellement moyennées.
+/// le nombre d'images du viseur réellement moyennées ; [choisie], les
+/// réglages simulés (ISO en butée).
 List<String> remarquesSimulation(
   ParametresSimulation p, {
   required ReglagesPhoto reel,
+  required Exposition choisie,
   required int images,
   EtatDetourage? detourage,
 }) {
   return [
+    if (p.ecartEnTiers < 0 && choisie.iso == sensibilites.length - 1)
+      'ISO au maximum\u00A0: il manque ${quantiteIL(p.ecartEnTiers)} de '
+          'lumière pour ces réglages. Ouvrez davantage ou posez plus '
+          'longtemps.'
+    else if (p.ecartEnTiers > 0 && choisie.iso == 0)
+      'ISO au minimum\u00A0: ${quantiteIL(p.ecartEnTiers)} de lumière en '
+          'trop pour ces réglages. Fermez davantage ou posez moins '
+          'longtemps.',
     if (p.rayonFlou > 0)
       switch (detourage) {
         null => 'Détourage du sujet…',

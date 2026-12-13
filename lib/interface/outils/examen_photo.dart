@@ -133,6 +133,7 @@ class _ExamenPhotoState extends State<ExamenPhoto> {
     final ParametresSimulation p = _parametres;
     final List<String> remarques = remarquesSimulation(p,
         reel: widget.reel,
+        choisie: _choisie,
         images: _atelier.imagesUtilisables(p),
         detourage: _detourage);
     return DispositionOutil(
