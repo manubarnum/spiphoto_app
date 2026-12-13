@@ -54,6 +54,7 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
   final Color encreTertiaire; // métadonnées, points inactifs
   final Color accent; // compteurs, favori actif, profil
   final Color mauve; // onglet actif, indicateurs, liens d'action
+  final Color alerte; // action destructrice (suppression du compte)
 
   const SpiPalette({
     required this.fond,
@@ -65,6 +66,7 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
     required this.encreTertiaire,
     required this.accent,
     required this.mauve,
+    required this.alerte,
   });
 
   static const SpiPalette sombre = SpiPalette(
@@ -77,6 +79,7 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
     encreTertiaire: SpiColors.texteTertiaire,
     accent: SpiColors.mauveClair,
     mauve: SpiColors.mauve,
+    alerte: SpiColors.erreur,
   );
 
   // Valeurs du mode clair du site (thème FSE spiphoto_web, style.css,
@@ -94,6 +97,8 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
     encreTertiaire: Color(0xFF7A7660),
     accent: Color(0xFF7A5579),
     mauve: Color(0xFF7A5579),
+    // Rouge plus sombre que SpiColors.erreur, lisible sur fond clair.
+    alerte: Color(0xFFB3261E),
   );
 
   @override
@@ -107,6 +112,7 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
     Color? encreTertiaire,
     Color? accent,
     Color? mauve,
+    Color? alerte,
   }) {
     return SpiPalette(
       fond: fond ?? this.fond,
@@ -118,6 +124,7 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
       encreTertiaire: encreTertiaire ?? this.encreTertiaire,
       accent: accent ?? this.accent,
       mauve: mauve ?? this.mauve,
+      alerte: alerte ?? this.alerte,
     );
   }
 
@@ -134,6 +141,7 @@ class SpiPalette extends ThemeExtension<SpiPalette> {
       encreTertiaire: Color.lerp(encreTertiaire, other.encreTertiaire, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       mauve: Color.lerp(mauve, other.mauve, t)!,
+      alerte: Color.lerp(alerte, other.alerte, t)!,
     );
   }
 }

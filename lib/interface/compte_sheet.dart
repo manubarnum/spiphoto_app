@@ -1,14 +1,16 @@
 import 'package:extended_image/extended_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:spiphoto_app/interface/textes_compte.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/service/auth_service.dart';
 import 'package:spiphoto_app/service/theme_service.dart';
 
 /// Ouvre le panneau « Mon compte » depuis l'icône utilisateur de la barre
-/// d'accueil. [onMesFavoris] bascule sur l'onglet Mes favoris.
+/// d'accueil. [onMesFavoris] bascule sur l'onglet Mes favoris ; [onAccueil]
+/// ramène à l'accueil après la suppression du compte.
 Future<void> afficherCompte(BuildContext context,
-    {VoidCallback? onMesFavoris}) {
+    {VoidCallback? onMesFavoris, VoidCallback? onAccueil}) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -18,7 +20,8 @@ Future<void> afficherCompte(BuildContext context,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
     ),
-    builder: (_) => _PanneauCompte(onMesFavoris: onMesFavoris),
+    builder: (_) =>
+        _PanneauCompte(onMesFavoris: onMesFavoris, onAccueil: onAccueil),
   );
 }
 
@@ -27,8 +30,9 @@ Future<void> afficherCompte(BuildContext context,
 // ─────────────────────────────────────────────────────────────────────────────
 class _PanneauCompte extends StatefulWidget {
   final VoidCallback? onMesFavoris;
+  final VoidCallback? onAccueil;
 
-  const _PanneauCompte({this.onMesFavoris});
+  const _PanneauCompte({this.onMesFavoris, this.onAccueil});
 
   @override
   State<_PanneauCompte> createState() => _PanneauCompteState();
@@ -36,6 +40,7 @@ class _PanneauCompte extends StatefulWidget {
 
 class _PanneauCompteState extends State<_PanneauCompte> {
   bool _connexionEnCours = false;
+  bool _suppressionEnCours = false;
 
   Future<void> _seConnecter() async {
     final ScaffoldMessengerState messager = ScaffoldMessenger.of(context);
@@ -46,6 +51,62 @@ class _PanneauCompteState extends State<_PanneauCompte> {
       messager.showSnackBar(SnackBar(content: Text(erreur)));
     }
     if (mounted) setState(() => _connexionEnCours = false);
+  }
+
+  // Confirmation, puis suppression du compte. Réussite : panneau fermé,
+  // retour à l'accueil (non connecté) et bandeau de confirmation. Échec :
+  // message gardé à l'écran, car il peut rester des données ou le compte.
+  Future<void> _supprimerCompte(User user) async {
+    final bool? confirme = await showDialog<bool>(
+      context: context,
+      builder: (contexte) => AlertDialog(
+        title: const Text(titreConfirmationSuppression),
+        content: const Text(texteConfirmationSuppression),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexte, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(contexte, true),
+            style: TextButton.styleFrom(foregroundColor: contexte.spi.alerte),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirme != true || !mounted) return;
+
+    final ScaffoldMessengerState messager = ScaffoldMessenger.of(context);
+    final NavigatorState navigateur = Navigator.of(context);
+    final String? email = user.email;
+    setState(() => _suppressionEnCours = true);
+    final ResultatSuppression resultat =
+        await AuthService.instance.supprimerCompte();
+    if (mounted) setState(() => _suppressionEnCours = false);
+
+    final String? message = messageSuppression(resultat, email: email);
+    if (message == null) return;
+    if (!suppressionEchouee(resultat)) {
+      if (mounted) navigateur.pop();
+      widget.onAccueil?.call();
+      messager.showSnackBar(SnackBar(content: Text(message)));
+    } else if (mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (contexte) => AlertDialog(
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(contexte),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      messager.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -132,10 +193,22 @@ class _PanneauCompteState extends State<_PanneauCompte> {
         _LigneCompte(
           icone: Icons.logout,
           libelle: 'Se déconnecter',
-          onTap: () {
-            Navigator.pop(context);
-            AuthService.instance.signOut();
-          },
+          onTap: _suppressionEnCours
+              ? null
+              : () {
+                  Navigator.pop(context);
+                  AuthService.instance.signOut();
+                },
+        ),
+        const _Separateur(),
+        _LigneCompte(
+          icone: Icons.delete_forever_outlined,
+          libelle: _suppressionEnCours
+              ? 'Suppression du compte…'
+              : 'Supprimer mon compte',
+          couleur: context.spi.alerte,
+          enCours: _suppressionEnCours,
+          onTap: _suppressionEnCours ? null : () => _supprimerCompte(user),
         ),
         const SizedBox(height: 8),
       ],
@@ -228,12 +301,20 @@ class _PanneauCompteState extends State<_PanneauCompte> {
 class _LigneCompte extends StatelessWidget {
   final IconData icone;
   final String libelle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// Couleur de l'icône et du libellé (par défaut celles du thème).
+  final Color? couleur;
+
+  /// Remplace l'icône par une roue d'attente.
+  final bool enCours;
 
   const _LigneCompte({
     required this.icone,
     required this.libelle,
     required this.onTap,
+    this.couleur,
+    this.enCours = false,
   });
 
   @override
@@ -244,13 +325,24 @@ class _LigneCompte extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         child: Row(
           children: [
-            Icon(icone, color: context.spi.encreSecondaire, size: 22),
+            enCours
+                ? SizedBox.square(
+                    dimension: 22,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: couleur ?? context.spi.encreSecondaire),
+                    ),
+                  )
+                : Icon(icone,
+                    color: couleur ?? context.spi.encreSecondaire, size: 22),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 libelle,
                 style: TextStyle(
-                  color: context.spi.encre,
+                  color: couleur ?? context.spi.encre,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),

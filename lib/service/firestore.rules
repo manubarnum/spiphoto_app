@@ -29,10 +29,18 @@ service cloud.firestore {
                == get(fiche(request.resource.data.mediaId)).data.favoriteCount + 1)
         );
 
+      // Sans fiche photoStats (favori orphelin) ou sans mediaId (ancien
+      // format), le membre peut supprimer son événement seul : aucun
+      // compteur n'en dépend (suppression du compte notamment).
       allow delete: if isSpiphotoUser()
         && resource.data.userId == request.auth.uid
-        && getAfter(fiche(resource.data.mediaId)).data.favoriteCount
-           == get(fiche(resource.data.mediaId)).data.favoriteCount - 1;
+        && (
+          !('mediaId' in resource.data) ||
+          (!exists(fiche(resource.data.mediaId))
+            && !existsAfter(fiche(resource.data.mediaId))) ||
+          getAfter(fiche(resource.data.mediaId)).data.favoriteCount
+            == get(fiche(resource.data.mediaId)).data.favoriteCount - 1
+        );
 
       allow update: if false; // jamais de modif, seulement create/delete
     }

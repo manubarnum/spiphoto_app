@@ -210,6 +210,70 @@ class FavoritesService {
     await _valider(lot);
   }
 
+  /// Supprime tous les favoris du membre connecté, pour la suppression de
+  /// son compte : chaque événement, et sa trace dans la fiche photoStats
+  /// (compteur −1, entrée membres.{uid} avec son nom et sa photo).
+  /// - Les favoris sont relus sur le serveur : sans réseau, une
+  ///   FirebaseException est levée AVANT toute suppression.
+  /// - Un lot par favori, comme removeFavorite : chaque retrait coûte
+  ///   plusieurs lectures de contrôle dans les règles, limitées par requête.
+  /// - Un favori sans fiche photoStats (orphelin) est supprimé seul.
+  /// - Seule une écriture confirmée par le serveur compte : si le réseau
+  ///   tombe en route, la suite est abandonnée.
+  /// Renvoie le nombre de favoris qui n'ont PAS pu être supprimés (0 si
+  /// tout est effacé).
+  Future<int> supprimerTousMesFavoris() async {
+    final uid = _uid;
+    if (uid == null) return 0;
+
+    final favoris = await _eventsCollection
+        .where('userId', isEqualTo: uid)
+        .get(const GetOptions(source: Source.server));
+
+    int restants = favoris.docs.length;
+    for (final doc in favoris.docs) {
+      try {
+        await _supprimerFavori(uid, doc);
+        restants--;
+      } on TimeoutException {
+        break; // Réseau perdu : inutile d'attendre pour les suivants.
+      } catch (e) {
+        debugPrint('Favori ${doc.id} non supprimé : $e');
+      }
+    }
+    return restants;
+  }
+
+  // Délai au-delà duquel une écriture non confirmée par le serveur compte
+  // comme un échec (hors ligne, elle resterait en attente).
+  static const Duration _delaiEcriture = Duration(seconds: 20);
+
+  Future<void> _supprimerFavori(
+      String uid, QueryDocumentSnapshot<Map<String, dynamic>> doc) async {
+    final Object? mediaId = doc.data()['mediaId'];
+    if (mediaId is String) {
+      final WriteBatch lot = _db.batch()
+        ..delete(doc.reference)
+        ..set(
+          _statsCollection.doc(mediaId),
+          {
+            'favoriteCount': FieldValue.increment(-1),
+            'membres': {uid: FieldValue.delete()},
+          },
+          SetOptions(merge: true),
+        );
+      try {
+        await lot.commit().timeout(_delaiEcriture);
+        return;
+      } on FirebaseException catch (e) {
+        // Refus : fiche absente (favori orphelin) ; on retente l'événement
+        // seul ci-dessous.
+        if (e.code != 'permission-denied') rethrow;
+      }
+    }
+    await doc.reference.delete().timeout(_delaiEcriture);
+  }
+
   // Un lot refusé par les règles est le cas « déjà favori » (ou « pas
   // favori ») : rien n'a été écrit, comme le veut l'idempotence. Les autres
   // erreurs remontent à l'appelant.
