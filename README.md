@@ -15,7 +15,7 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 - 👥 **Le Club** — les photos préférées des membres, triables par nombre de favoris ou par date, avec les membres qui les ont choisies ; en tête, un bandeau annonce le prochain rendez-vous du club (un tap ouvre l'agenda, la croix le masque)
 - 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Sans réseau ni compte
 - 📅 **Agenda du Club** — les rendez-vous à venir du calendrier Google du club, regroupés par mois, avec description dépliable et lieu ouvert dans l'application de cartes ; les événements récurrents et sur plusieurs jours sont pris en charge
-- 👤 **Compte** — connexion Google réservée aux comptes **@spiphoto.fr**, depuis l'icône en haut à droite
+- 👤 **Compte** — connexion Google réservée aux comptes **@spiphoto.fr**, depuis l'icône en haut à droite ; suppression du compte, de son nom et de tous ses favoris depuis « Mon compte » (le compte Google n'est pas touché, voir la [politique de confidentialité](https://www.spiphoto.fr/politique-confidentialite-app/))
 - 🌗 **Mode jour / nuit** — même palette et même comportement que le site : suit le réglage du téléphone, puis garde le choix de l'utilisateur
 - 📤 **Partage** — partage d'une image avec légende via les apps installées
 - ↩️ **Bouton retour** — referme l'écran ouvert, puis revient à l'onglet Albums, puis quitte l'application
@@ -62,7 +62,8 @@ lib/
 │   ├── club_event_banner.dart         # Bandeau « Prochain rendez-vous »
 │   ├── agenda_screen.dart             # Agenda du Club
 │   ├── dates_agenda.dart              # Dates en français (sans dépendance intl)
-│   ├── compte_sheet.dart              # Panneau « Mon compte »
+│   ├── compte_sheet.dart              # Panneau « Mon compte » (dont suppression du compte)
+│   ├── textes_compte.dart             # Textes de la suppression du compte
 │   ├── connexion_requise.dart         # Invitation à se connecter
 │   └── outils/
 │       ├── outils_screen.dart         # Onglet Outils : liste des outils
@@ -227,7 +228,7 @@ L'URL de l'API est définie dans `lib/service/sources/source_spiphoto.dart`. Les
 - `android/app/google-services.json` contient la configuration du projet Firebase.
 - La connexion est limitée au domaine **@spiphoto.fr** (`lib/service/auth_service.dart`).
 - Les règles de sécurité Firestore sont gardées pour référence dans `lib/service/firestore.rules` ; elles se déploient depuis la console Firebase. Le compteur `favoriteCount` d'une fiche ne bouge qu'avec la création ou la suppression de l'événement du membre dans le même lot.
-- Avant de les publier, les vérifier dans l'émulateur (Node et Java requis) : `cd firestore_test && npm install && npm test`. Les scénarios (ajout, retrait, idempotence, écritures directes refusées) reprennent les lots d'écritures de l'appli et du site.
+- Avant de les publier, les vérifier dans l'émulateur (Node et Java requis) : `cd firestore_test && npm install && npm test`. Les scénarios (ajout, retrait, idempotence, écritures directes refusées, suppression de tous ses favoris, favori orphelin ou d'ancien format) reprennent les lots d'écritures de l'appli et du site.
 - Collections utilisées :
 
 | Collection | Contenu |
