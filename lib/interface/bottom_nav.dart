@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 
-/// Barre de navigation basse à trois onglets : Albums · Mes favoris · Club.
+/// Barre de navigation basse à quatre onglets :
+/// Albums · Mes favoris · Outils · Club.
 ///
 /// Widget dédié plutôt que BottomNavigationBar : la maquette impose un
 /// padding (8 px haut / 10 px bas), un écart icône-libellé de 3 px et un
@@ -21,6 +22,7 @@ class SpiBottomNav extends StatelessWidget {
   static const List<(IconData, String)> _onglets = [
     (Icons.photo_library_outlined, 'Albums'),
     (Icons.favorite_border, 'Mes favoris'),
+    (Icons.tune_outlined, 'Outils'),
     (Icons.groups_outlined, 'Club'),
   ];
 

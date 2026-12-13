@@ -11,6 +11,7 @@ import 'package:spiphoto_app/interface/onglet_albums.dart';
 import 'package:spiphoto_app/interface/album_details_screen.dart';
 import 'package:spiphoto_app/interface/favoris_screen.dart';
 import 'package:spiphoto_app/interface/club_screen.dart';
+import 'package:spiphoto_app/interface/outils/outils_screen.dart';
 import 'package:spiphoto_app/service/sources/modeles.dart';
 import 'package:spiphoto_app/service/sources/source_photos.dart';
 import 'package:spiphoto_app/service/auth_service.dart';
@@ -236,7 +237,7 @@ class MyApp extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// NAVIGATION PRINCIPALE — 3 ONGLETS
+// NAVIGATION PRINCIPALE — 4 ONGLETS
 // ─────────────────────────────────────────────────────────────────────────────
 class ScaffoldWithNavigation extends StatefulWidget {
   const ScaffoldWithNavigation({super.key});
@@ -255,6 +256,7 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
 
   // Clés pour conserver l'état de chaque onglet (Navigator indépendant)
   final List<GlobalKey<NavigatorState>> _navigatorKeys = [
+    GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
@@ -359,8 +361,10 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
             _onglet(0, const OngletAlbums()),
             // Onglet 1 — Mes Favoris
             _onglet(1, const FavorisScreen()),
-            // Onglet 2 — Club
-            _onglet(2, const ClubScreen()),
+            // Onglet 2 — Outils
+            _onglet(2, const OutilsScreen()),
+            // Onglet 3 — Club
+            _onglet(3, const ClubScreen()),
           ],
         ),
         bottomNavigationBar: SpiBottomNav(
