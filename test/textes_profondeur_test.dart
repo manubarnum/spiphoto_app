@@ -62,7 +62,8 @@ void main() {
       expect(libelleZone(z), startsWith('Net de '));
       expect(libelleZone(z), endsWith(' à l\'infini'));
       expect(libelleTotal(z), 'infinie');
-      expect(libelleRepartition(z), endsWith('∞ derrière'));
+      expect(libelleRepartition(z), endsWith(' devant'));
+      expect(libelleRepartition(z), isNot(contains('derrière')));
     });
   });
 }

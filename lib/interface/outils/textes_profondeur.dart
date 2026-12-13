@@ -40,10 +40,12 @@ String libelleTotal(ZoneNette z) =>
     z.jusquALInfini ? 'infinie' : libelleDistance(z.total);
 
 /// Répartition autour du plan de mise au point :
-/// « 66 cm devant · 1,19 m derrière », « 5,23 m devant · ∞ derrière ».
-String libelleRepartition(ZoneNette z) =>
-    '${libelleDistance(z.avant)} devant · '
-    '${libelleDistance(z.arriere)} derrière';
+/// « 66 cm devant · 1,19 m derrière » ; jusqu'à l'infini, seulement
+/// « 5,23 m devant » (l'arrière infini est déjà dit par la profondeur).
+String libelleRepartition(ZoneNette z) => z.jusquALInfini
+    ? '${libelleDistance(z.avant)} devant'
+    : '${libelleDistance(z.avant)} devant · '
+        '${libelleDistance(z.arriere)} derrière';
 
 /// Aide sur l'hyperfocale.
 const String aideHyperfocale =
