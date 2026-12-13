@@ -80,10 +80,44 @@ await cas('13. +1 avec l\'événement d\'un autre membre', 'refusé', () =>
     .commit());
 await cas('14. compte hors spiphoto.fr', 'refusé', () => ajout(db('eve', 'eve@gmail.com'), 'eve', '300'));
 
-// ── Favori orphelin (événement sans fiche) : retrait impossible ──
-await env.withSecurityRulesDisabled(async (c) =>
-  setDoc(doc(c.firestore(), 'favoriteEvents', 'alice_999'), { userId: 'alice', mediaId: '999', ...chemins }));
+// ── Favori orphelin (événement sans fiche) ou d'ancien format (sans mediaId) ──
+// Le lot normal est refusé (il créerait une fiche à -1) ; l'événement seul
+// peut être supprimé par son membre, pas par un autre.
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'favoriteEvents', 'alice_999'), { userId: 'alice', mediaId: '999', ...chemins });
+  await setDoc(doc(c.firestore(), 'favoriteEvents', 'alice_ancien'), { userId: 'alice', photoUrl: 'https://www.spiphoto.fr/a.jpg' });
+});
 await cas('15. retrait d\'un favori orphelin (sans fiche)', 'refusé', () => retrait(alice, 'alice', '999'));
+await cas('16. orphelin supprimé par un autre membre', 'refusé', () =>
+  deleteDoc(doc(bob, 'favoriteEvents', 'alice_999')));
+await cas('17. orphelin : événement seul + fiche créée', 'refusé', () =>
+  writeBatch(alice)
+    .delete(doc(alice, 'favoriteEvents', 'alice_999'))
+    .set(doc(alice, 'photoStats', '999'), { favoriteCount: 1, ...chemins })
+    .commit());
+await cas('18. orphelin : événement seul', 'accepté', () =>
+  deleteDoc(doc(alice, 'favoriteEvents', 'alice_999')));
+await cas('19. ancien format supprimé par un autre membre', 'refusé', () =>
+  deleteDoc(doc(bob, 'favoriteEvents', 'alice_ancien')));
+await cas('20. ancien format : événement seul', 'accepté', () =>
+  deleteDoc(doc(alice, 'favoriteEvents', 'alice_ancien')));
+
+// ── Suppression du compte : tous les favoris du membre, un lot chacun ──
+await env.clearFirestore();
+for (const m of ['501', '502', '503']) await ajout(alice, 'alice', m);
+await ajout(bob, 'bob', '502');
+await cas('21. suppression de tous ses favoris', 'accepté', async () => {
+  for (const m of ['501', '502', '503']) await retrait(alice, 'alice', m);
+});
+await cas('   → compteurs 0, 1, 0 et alice absente', 'accepté', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    for (const [m, n] of [['501', 0], ['502', 1], ['503', 0]]) {
+      const s = (await getDoc(doc(c.firestore(), 'photoStats', m))).data();
+      if (s.favoriteCount !== n || 'alice' in (s.membres ?? {})) throw new Error(`fiche ${m}`);
+      if ((await getDoc(doc(c.firestore(), 'favoriteEvents', `alice_${m}`))).exists()) throw new Error(`événement ${m}`);
+    }
+  });
+});
 
 console.log(`\nRègles : ${fichier}`);
 for (const r of resultats) console.log(`${r.ok ? '✔' : '✘'} ${r.nom.padEnd(48)} attendu ${r.attendu.padEnd(8)} obtenu ${r.obtenu}`);
