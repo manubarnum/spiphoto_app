@@ -59,7 +59,7 @@ class VignetteExposition extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: SizedBox(
-              height: 110,
+              height: 96,
               width: double.infinity,
               child: ColorFiltered(
                 colorFilter: ColorFilter.matrix(_luminosite(ecart)),

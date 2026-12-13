@@ -103,3 +103,21 @@ String legendeGrain(int iso) {
   if (s <= 3200) return 'visible';
   return 'fort';
 }
+
+// ── Mode du boîtier équivalent ─────────────────────────────────────────────
+
+/// « ≈ mode A / Av (priorité ouverture) »… ; sans mode déterminé (aucun
+/// réglage encore modifié), rappelle les trois possibilités.
+String libelleModeBoitier(ModeBoitier? mode) => switch (mode) {
+      ModeBoitier.prioriteOuverture => '≈ mode A / Av (priorité ouverture)',
+      ModeBoitier.prioriteVitesse => '≈ mode S / Tv (priorité vitesse)',
+      ModeBoitier.manuelIsoAuto => '≈ mode M + ISO auto',
+      ModeBoitier.manuel => '≈ mode M (Manuel)',
+      null => '≈ mode A, S ou M + ISO auto, selon le réglage modifié',
+    };
+
+/// Info-bulle du mode du boîtier.
+String aideModeBoitier({required bool libre}) => libre
+    ? 'La jauge reproduit l\'indicateur d\'exposition du viseur.'
+    : 'L\'exposition de départ joue le rôle de la mesure de lumière '
+        'du boîtier.';

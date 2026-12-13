@@ -213,3 +213,27 @@ double intensiteFile(int vitesse) =>
 
 /// Grain : 0 à ISO 100, 1 à ISO 25 600.
 double intensiteGrain(int iso) => iso / (sensibilites.length - 1);
+
+// ── Mode du boîtier équivalent ─────────────────────────────────────────────
+
+/// Mode d'un reflex qui ferait le même calcul que le calculateur.
+enum ModeBoitier { prioriteOuverture, prioriteVitesse, manuelIsoAuto, manuel }
+
+/// Mode du boîtier équivalent. En mode Libre ([libre]), tout est réglé à
+/// la main : M. En mode Équivalence, le boîtier choisit le réglage qui
+/// compense (ni [modifie] ni [verrouille]) : la vitesse en A / Av,
+/// l'ouverture en S / Tv, l'ISO en M + ISO auto. Null tant qu'aucun
+/// réglage non verrouillé n'a été modifié.
+ModeBoitier? modeBoitier({
+  required bool libre,
+  required Reglage verrouille,
+  Reglage? modifie,
+}) {
+  if (libre) return ModeBoitier.manuel;
+  if (modifie == null || modifie == verrouille) return null;
+  return switch (Reglage.autre(modifie, verrouille)) {
+    Reglage.vitesse => ModeBoitier.prioriteOuverture,
+    Reglage.ouverture => ModeBoitier.prioriteVitesse,
+    Reglage.iso => ModeBoitier.manuelIsoAuto,
+  };
+}

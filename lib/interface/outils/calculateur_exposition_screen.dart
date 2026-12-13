@@ -67,6 +67,7 @@ class _CalculateurExpositionScreenState
     setState(() {
       _mode = mode;
       _avantGeste = null;
+      _modifie = null;
       _butee = false;
       // La référence du mode Libre part des réglages en cours.
       if (mode == _Mode.libre) _reference = _expo;
@@ -77,6 +78,7 @@ class _CalculateurExpositionScreenState
     setState(() {
       _verrou = r;
       _avantGeste = null;
+      _modifie = null;
       _butee = false;
     });
   }
@@ -98,6 +100,7 @@ class _CalculateurExpositionScreenState
       _expo = Exposition.depart;
       _reference = Exposition.depart;
       _avantGeste = null;
+      _modifie = null;
       _butee = false;
     });
   }
@@ -163,10 +166,18 @@ class _CalculateurExpositionScreenState
               onSelectionChanged: (choix) => _changerMode(choix.first),
             ),
           ),
+          _ModeBoitier(
+            mode: modeBoitier(
+              libre: _mode == _Mode.libre,
+              verrouille: _verrou,
+              modifie: _modifie,
+            ),
+            aide: aideModeBoitier(libre: _mode == _Mode.libre),
+          ),
           // Légende des boutons : le + de l'ouverture fait baisser le nombre
           // affiché (f/8 → f/5.6), à dire autrement que par une infobulle.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: DefaultTextStyle.merge(
               style: TextStyle(
                 color: context.spi.encreSecondaire,
@@ -359,6 +370,46 @@ class _LigneReglage extends StatelessWidget {
               onChangeStart: actif ? (_) => onDebut() : null,
               onChanged: actif ? (v) => onChanged(versIndex(v.round())) : null,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Mode du reflex équivalent, discret, avec une aide à l'appui sur ⓘ.
+class _ModeBoitier extends StatelessWidget {
+  final ModeBoitier? mode;
+  final String aide;
+
+  const _ModeBoitier({required this.mode, required this.aide});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Tooltip(
+        message: aide,
+        // Un appui simple suffit : l'appui long passe inaperçu.
+        triggerMode: TooltipTriggerMode.tap,
+        showDuration: const Duration(seconds: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                libelleModeBoitier(mode),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.spi.accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.info_outline, size: 14, color: context.spi.accent),
           ],
         ),
       ),

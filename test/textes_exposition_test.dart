@@ -36,8 +36,8 @@ void main() {
   group('explicationEquivalence', () {
     test('f/8 → f/11 compensé par la vitesse', () {
       expect(
-        explicationEquivalence(expo(8, '1/250', 100), expo(11, '1/125', 100),
-            Reglage.ouverture),
+        explicationEquivalence(
+            expo(8, '1/250', 100), expo(11, '1/125', 100), Reglage.ouverture),
         'f/8 → f/11$nbsp: −1${nbsp}IL · donc '
         '1/250 → 1/125$nbsp: +1${nbsp}IL',
       );
@@ -71,5 +71,18 @@ void main() {
     expect(legendeGrain(s(400)), 'faible');
     expect(legendeGrain(s(3200)), 'visible');
     expect(legendeGrain(s(6400)), 'fort');
+  });
+
+  test('libellés du mode du boîtier', () {
+    expect(libelleModeBoitier(ModeBoitier.prioriteOuverture),
+        '≈${nbsp}mode A / Av (priorité ouverture)');
+    expect(libelleModeBoitier(ModeBoitier.prioriteVitesse),
+        '≈${nbsp}mode S / Tv (priorité vitesse)');
+    expect(libelleModeBoitier(ModeBoitier.manuelIsoAuto),
+        '≈${nbsp}mode M + ISO auto');
+    expect(libelleModeBoitier(ModeBoitier.manuel), '≈${nbsp}mode M (Manuel)');
+    expect(libelleModeBoitier(null), startsWith('≈${nbsp}mode A, S ou M'));
+    expect(aideModeBoitier(libre: false), contains('mesure de lumière'));
+    expect(aideModeBoitier(libre: true), contains('indicateur d\'exposition'));
   });
 }
