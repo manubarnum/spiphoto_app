@@ -57,4 +57,19 @@ void main() {
       expect(explicationEquivalence(e, e, Reglage.ouverture), isNull);
     });
   });
+
+  test('légendes de la vignette', () {
+    int o(double f) => ouvertures.indexOf(f);
+    int v(String l) => vitesses.indexWhere((x) => x.$1 == l);
+    int s(int iso) => sensibilites.indexOf(iso);
+    expect(legendeProfondeur(o(2.8)), 'faible');
+    expect(legendeProfondeur(o(8)), 'moyenne');
+    expect(legendeProfondeur(o(11)), 'grande');
+    expect(legendeMouvement(v('1/500')), 'figé');
+    expect(legendeMouvement(v('1/125')), 'léger flou');
+    expect(legendeMouvement(v('1/15')), 'filé');
+    expect(legendeGrain(s(400)), 'faible');
+    expect(legendeGrain(s(3200)), 'visible');
+    expect(legendeGrain(s(6400)), 'fort');
+  });
 }

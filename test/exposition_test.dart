@@ -166,4 +166,26 @@ void main() {
       expect(a.estValide, isTrue);
     });
   });
+
+  group('intensités des effets', () {
+    test('flou : 1 à f/1.4, 0 à f/22, décroissant', () {
+      expect(intensiteFlou(o(1.4)), 1);
+      expect(intensiteFlou(o(22)), 0);
+      expect(intensiteFlou(o(4)), greaterThan(intensiteFlou(o(8))));
+    });
+
+    test('traînée : 0 jusqu\'à 1/500, 1 à partir de 0,5 s', () {
+      expect(intensiteFile(v('1/4000')), 0);
+      expect(intensiteFile(v('1/500')), 0);
+      expect(intensiteFile(v('1/125')), inExclusiveRange(0, 1));
+      expect(intensiteFile(v('0,5″')), 1);
+      expect(intensiteFile(v('30″')), 1);
+    });
+
+    test('grain : 0 à ISO 100, 1 à ISO 25 600', () {
+      expect(intensiteGrain(s(100)), 0);
+      expect(intensiteGrain(s(25600)), 1);
+      expect(intensiteGrain(s(1600)), 0.5);
+    });
+  });
 }

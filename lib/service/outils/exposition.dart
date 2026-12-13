@@ -191,3 +191,25 @@ Exposition? compenser(
   }
   return e.avec(modifie, nouvelIndex).avec(compense, indexCompense);
 }
+
+// ── Intensités des effets (0 à 1) ──────────────────────────────────────────
+// Pour illustrer les réglages (vignette du calculateur) et, plus tard, les
+// simuler sur une photo. Ordres de grandeur parlants, pas d'optique exacte.
+
+/// Index de 1/500 s : en dessous (plus rapide), le mouvement est figé.
+final int _vitesseFigee = vitesses.indexWhere((v) => v.$1 == '1/500');
+
+/// Index de 0,5 s : au-delà, le sujet est entièrement filé.
+final int _vitesseFilee = vitesses.indexWhere((v) => v.$1 == '0,5″');
+
+/// Flou de l'arrière-plan : 1 à f/1.4, 0 à f/22.
+double intensiteFlou(int ouverture) =>
+    (ouvertures.length - 1 - ouverture) / (ouvertures.length - 1);
+
+/// Traînée d'un sujet en mouvement : 0 jusqu'à 1/500, 1 à partir de 0,5 s.
+double intensiteFile(int vitesse) =>
+    ((vitesse - _vitesseFigee) / (_vitesseFilee - _vitesseFigee))
+        .clamp(0.0, 1.0);
+
+/// Grain : 0 à ISO 100, 1 à ISO 25 600.
+double intensiteGrain(int iso) => iso / (sensibilites.length - 1);

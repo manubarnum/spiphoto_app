@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart';
+import 'package:spiphoto_app/interface/outils/vignette_exposition.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/preferences_calculateur.dart';
 
@@ -186,6 +187,14 @@ class _CalculateurExpositionScreenState
                   ],
                 ),
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: VignetteExposition(
+              expo: _expo,
+              // En Équivalence, l'exposition ne change pas : luminosité fixe.
+              ecart: _mode == _Mode.libre ? _expo.ecartEnTiers(_reference) : 0,
             ),
           ),
           // Le retour (explication ou jauge) reste en haut, toujours visible
@@ -418,19 +427,20 @@ class _PanneauLibre extends StatelessWidget {
         .join(' · ');
 
     return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 5),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
         child: Column(
           children: [
             Text(
               libelleEcart(ecart),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Semantics(
               label: 'Jauge d\'exposition : ${libelleEcart(ecart)}',
               child: SizedBox(
-                height: 48,
+                height: 42,
                 width: double.infinity,
                 child: CustomPaint(
                   painter: _JaugePainter(
@@ -442,13 +452,16 @@ class _PanneauLibre extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
             Text(
               'Référence : $referenceTexte',
               style:
                   TextStyle(color: context.spi.encreSecondaire, fontSize: 12),
             ),
             TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: onDefinirReference,
               icon: Icon(Icons.push_pin_outlined, color: context.spi.mauve),
               label: Text(

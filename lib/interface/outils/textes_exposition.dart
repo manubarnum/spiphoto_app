@@ -77,3 +77,29 @@ String _milliers(int n) {
   final String s = '$n';
   return '${s.substring(0, s.length - 3)} ${s.substring(s.length - 3)}';
 }
+
+// ── Légendes de la vignette ────────────────────────────────────────────────
+
+/// Profondeur de champ : faible jusqu'à f/2.8, moyenne jusqu'à f/8.
+String legendeProfondeur(int ouverture) {
+  final double f = ouvertures[ouverture];
+  if (f <= 2.8) return 'faible';
+  if (f <= 8) return 'moyenne';
+  return 'grande';
+}
+
+/// Mouvement du sujet : figé jusqu'à 1/500, filé au-delà de mi-traînée.
+String legendeMouvement(int vitesse) {
+  final double t = intensiteFile(vitesse);
+  if (t == 0) return 'figé';
+  if (t <= 0.5) return 'léger flou';
+  return 'filé';
+}
+
+/// Grain : faible jusqu'à ISO 400, visible jusqu'à ISO 3200.
+String legendeGrain(int iso) {
+  final int s = sensibilites[iso];
+  if (s <= 400) return 'faible';
+  if (s <= 3200) return 'visible';
+  return 'fort';
+}
