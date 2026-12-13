@@ -1,9 +1,105 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/textes_exposition.dart';
+import 'package:spiphoto_app/service/outils/exposition.dart';
+import 'package:spiphoto_app/service/outils/preferences_calculateur.dart';
+
+enum _Mode { equivalence, libre }
 
 /// Calculateur d'exposition : triangle ouverture · vitesse · ISO.
-class CalculateurExpositionScreen extends StatelessWidget {
+///
+/// Équivalence : un réglage est verrouillé ; modifier un autre réglage
+/// ajuste le troisième pour garder la même exposition.
+/// Libre : rien n'est compensé ; une jauge montre l'écart avec la référence.
+class CalculateurExpositionScreen extends StatefulWidget {
   const CalculateurExpositionScreen({super.key});
+
+  @override
+  State<CalculateurExpositionScreen> createState() =>
+      _CalculateurExpositionScreenState();
+}
+
+class _CalculateurExpositionScreenState
+    extends State<CalculateurExpositionScreen> {
+  final PreferencesCalculateur _prefs = PreferencesCalculateur.instance;
+
+  _Mode _mode = _Mode.equivalence;
+  Exposition _expo = Exposition.depart;
+  Exposition _reference = Exposition.depart;
+  Reglage _verrou = Reglage.iso;
+
+  // Dernier geste (bouton ou glissement du curseur) : état de départ et
+  // réglage modifié, pour l'explication du mode Équivalence.
+  Exposition? _avantGeste;
+  Reglage? _modifie;
+  bool _butee = false;
+
+  Pas get _pas => _prefs.pas.value;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefs.charger().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _debutGeste(Reglage r) {
+    _avantGeste = _expo;
+    _modifie = r;
+  }
+
+  void _modifier(Reglage r, int index) {
+    if (index == _expo.index(r)) return;
+    if (_mode == _Mode.libre) {
+      setState(() => _expo = _expo.avec(r, index));
+      return;
+    }
+    final Exposition? compensee = compenser(_expo, r, index, _verrou);
+    setState(() {
+      _butee = compensee == null;
+      if (compensee != null) _expo = compensee;
+    });
+  }
+
+  void _changerMode(_Mode mode) {
+    setState(() {
+      _mode = mode;
+      _avantGeste = null;
+      _butee = false;
+      // La référence du mode Libre part des réglages en cours.
+      if (mode == _Mode.libre) _reference = _expo;
+    });
+  }
+
+  void _verrouiller(Reglage r) {
+    setState(() {
+      _verrou = r;
+      _avantGeste = null;
+      _butee = false;
+    });
+  }
+
+  void _changerPas(bool tiers) {
+    _prefs.choisirPas(tiers ? Pas.tiersIL : Pas.unIL);
+    setState(() {
+      if (!tiers) {
+        _expo = _expo.arrondiAuILEntier();
+        _reference = _reference.arrondiAuILEntier();
+      }
+      _avantGeste = null;
+      _butee = false;
+    });
+  }
+
+  void _reinitialiser() {
+    setState(() {
+      _expo = Exposition.depart;
+      _reference = Exposition.depart;
+      _avantGeste = null;
+      _butee = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +123,14 @@ class CalculateurExpositionScreen extends StatelessWidget {
           ),
         ),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.restart_alt),
+            color: context.spi.encre,
+            tooltip: 'Revenir à f/8, 1/125, ISO 100',
+            onPressed: _reinitialiser,
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
@@ -35,6 +139,356 @@ class CalculateurExpositionScreen extends StatelessWidget {
           ),
         ),
       ),
+      body: ListView(
+        padding: const EdgeInsets.only(top: 16, bottom: 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<_Mode>(
+              segments: const [
+                ButtonSegment(
+                  value: _Mode.equivalence,
+                  label: Text('Équivalence'),
+                  icon: Icon(Icons.balance_outlined),
+                ),
+                ButtonSegment(
+                  value: _Mode.libre,
+                  label: Text('Libre'),
+                  icon: Icon(Icons.tune_outlined),
+                ),
+              ],
+              selected: {_mode},
+              showSelectedIcon: false,
+              onSelectionChanged: (choix) => _changerMode(choix.first),
+            ),
+          ),
+          // Le retour (explication ou jauge) reste en haut, toujours visible
+          // pendant que l'on manipule les réglages.
+          if (_mode == _Mode.equivalence)
+            _Message(
+              texte: _butee
+                  ? 'Limite atteinte : déverrouillez un autre réglage.'
+                  : (_avantGeste != null && _modifie != null
+                          ? explicationEquivalence(
+                              _avantGeste!, _expo, _modifie!)
+                          : null) ??
+                      'Verrouillez un réglage, puis modifiez-en un autre : '
+                          'le troisième compense, l\'exposition reste la '
+                          'même.',
+              alerte: _butee,
+            )
+          else
+            _PanneauLibre(
+              ecart: _expo.ecartEnTiers(_reference),
+              reference: _reference,
+              onDefinirReference: () => setState(() => _reference = _expo),
+            ),
+          for (final Reglage r in Reglage.values)
+            _LigneReglage(
+              reglage: r,
+              index: _expo.index(r),
+              crans: _pas.crans,
+              verrouille: _mode == _Mode.equivalence ? _verrou == r : null,
+              onVerrouiller: () => _verrouiller(r),
+              onDebut: () => _debutGeste(r),
+              onChanged: (i) => _modifier(r, i),
+            ),
+          SwitchListTile(
+            title: const Text('Pas de 1/3 d\'IL'),
+            subtitle: Text(
+              _pas == Pas.tiersIL
+                  ? 'Réglages au tiers, comme sur la plupart des boîtiers'
+                  : 'Réglages par IL entier (un « diaph »)',
+              style: TextStyle(color: context.spi.encreSecondaire),
+            ),
+            value: _pas == Pas.tiersIL,
+            activeTrackColor: SpiColors.olive,
+            onChanged: _changerPas,
+          ),
+        ],
+      ),
     );
   }
+}
+
+/// Un réglage : − / nom et valeur / + / cadenas (mode Équivalence), puis
+/// le curseur.
+class _LigneReglage extends StatelessWidget {
+  final Reglage reglage;
+  final int index;
+  final int crans;
+
+  /// Null : pas de cadenas (mode Libre).
+  final bool? verrouille;
+  final VoidCallback onVerrouiller;
+  final VoidCallback onDebut;
+  final ValueChanged<int> onChanged;
+
+  const _LigneReglage({
+    required this.reglage,
+    required this.index,
+    required this.crans,
+    required this.verrouille,
+    required this.onVerrouiller,
+    required this.onDebut,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool actif = verrouille != true;
+    final int dernier = reglage.nombreDeCrans - 1;
+    final String nom = nomReglage(reglage);
+
+    void pas(int sens) {
+      onDebut();
+      onChanged(index + sens * crans);
+    }
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  tooltip: 'Diminuer : $nom',
+                  onPressed: actif && index - crans >= 0 ? () => pas(-1) : null,
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        nom.toUpperCase(),
+                        style: TextStyle(
+                          color: context.spi.encreSecondaire,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 2.0,
+                        ),
+                      ),
+                      Text(
+                        libelleReglage(reglage, index),
+                        style: TextStyle(
+                          color: actif
+                              ? context.spi.encre
+                              : context.spi.encreTertiaire,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Augmenter : $nom',
+                  onPressed:
+                      actif && index + crans <= dernier ? () => pas(1) : null,
+                ),
+                if (verrouille != null)
+                  IconButton(
+                    icon: Icon(verrouille! ? Icons.lock : Icons.lock_open),
+                    color: verrouille!
+                        ? context.spi.mauve
+                        : context.spi.encreTertiaire,
+                    tooltip:
+                        verrouille! ? '$nom verrouillé' : 'Verrouiller : $nom',
+                    onPressed: onVerrouiller,
+                  ),
+              ],
+            ),
+            Slider(
+              value: index.toDouble(),
+              max: dernier.toDouble(),
+              divisions: dernier ~/ crans,
+              activeColor: SpiColors.olive,
+              inactiveColor: context.spi.surfaceElevee,
+              label: libelleReglage(reglage, index),
+              onChangeStart: actif ? (_) => onDebut() : null,
+              onChanged: actif ? (v) => onChanged(v.round()) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Explication du mode Équivalence, ou alerte de butée.
+class _Message extends StatelessWidget {
+  final String texte;
+  final bool alerte;
+
+  const _Message({required this.texte, required this.alerte});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.spi.surfaceAlt,
+        borderRadius: BorderRadius.circular(10),
+        border: alerte ? Border.all(color: SpiColors.erreur) : null,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            alerte ? Icons.block : Icons.info_outline,
+            size: 20,
+            color: alerte ? SpiColors.erreur : context.spi.mauve,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texte,
+              style: TextStyle(
+                color: context.spi.encre,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mode Libre : jauge de l'écart avec la référence et bouton pour la
+/// redéfinir.
+class _PanneauLibre extends StatelessWidget {
+  final int ecart;
+  final Exposition reference;
+  final VoidCallback onDefinirReference;
+
+  const _PanneauLibre({
+    required this.ecart,
+    required this.reference,
+    required this.onDefinirReference,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final String referenceTexte = Reglage.values
+        .map((r) => libelleReglage(r, reference.index(r)))
+        .join(' · ');
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(
+          children: [
+            Text(
+              libelleEcart(ecart),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              label: 'Jauge d\'exposition : ${libelleEcart(ecart)}',
+              child: SizedBox(
+                height: 48,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _JaugePainter(
+                    ecart: ecart,
+                    trait: context.spi.encreTertiaire,
+                    texte: context.spi.encreSecondaire,
+                    curseur: ecart == 0 ? SpiColors.olive : context.spi.mauve,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Référence : $referenceTexte',
+              style:
+                  TextStyle(color: context.spi.encreSecondaire, fontSize: 12),
+            ),
+            TextButton.icon(
+              onPressed: onDefinirReference,
+              icon: Icon(Icons.push_pin_outlined, color: context.spi.mauve),
+              label: Text(
+                'Définir comme référence',
+                style: TextStyle(color: context.spi.mauve),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Jauge de −3 à +3 IL graduée en tiers ; au-delà, le curseur reste en
+/// butée (le libellé donne la valeur exacte).
+class _JaugePainter extends CustomPainter {
+  static const int _bornes = 9; // ±3 IL en tiers
+
+  final int ecart;
+  final Color trait;
+  final Color texte;
+  final Color curseur;
+
+  _JaugePainter({
+    required this.ecart,
+    required this.trait,
+    required this.texte,
+    required this.curseur,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double marge = 20;
+    final double largeur = size.width - 2 * marge;
+    const double yTrait = 16;
+    double x(int t) => marge + (t + _bornes) / (2 * _bornes) * largeur;
+
+    final Paint p = Paint()
+      ..color = trait
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(x(-_bornes), yTrait), Offset(x(_bornes), yTrait), p);
+
+    for (int t = -_bornes; t <= _bornes; t++) {
+      final bool entier = t % 3 == 0;
+      final double h = entier ? 7 : 3.5;
+      canvas.drawLine(Offset(x(t), yTrait - h), Offset(x(t), yTrait + h), p);
+      if (entier) {
+        final int il = t ~/ 3;
+        final TextPainter tp = TextPainter(
+          text: TextSpan(
+            text: il > 0 ? '+$il' : (il < 0 ? '−${-il}' : '0'),
+            style: TextStyle(color: texte, fontSize: 11),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x(t) - tp.width / 2, yTrait + 10));
+      }
+    }
+
+    final int borne = ecart.clamp(-_bornes, _bornes);
+    canvas.drawCircle(Offset(x(borne), yTrait), 7, Paint()..color = curseur);
+    if (ecart.abs() > _bornes) {
+      // Petite flèche vers l'extérieur : valeur hors jauge.
+      final double s = ecart.sign.toDouble();
+      final Path fleche = Path()
+        ..moveTo(x(borne) + s * 10, yTrait - 5)
+        ..lineTo(x(borne) + s * 15, yTrait)
+        ..lineTo(x(borne) + s * 10, yTrait + 5)
+        ..close();
+      canvas.drawPath(fleche, Paint()..color = curseur);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_JaugePainter old) =>
+      old.ecart != ecart ||
+      old.trait != trait ||
+      old.texte != texte ||
+      old.curseur != curseur;
 }

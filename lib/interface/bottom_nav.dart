@@ -22,7 +22,7 @@ class SpiBottomNav extends StatelessWidget {
   static const List<(IconData, String)> _onglets = [
     (Icons.photo_library_outlined, 'Albums'),
     (Icons.favorite_border, 'Mes favoris'),
-    (Icons.tune_outlined, 'Outils'),
+    (Icons.exposure_outlined, 'Outils'),
     (Icons.groups_outlined, 'Club'),
   ];
 
