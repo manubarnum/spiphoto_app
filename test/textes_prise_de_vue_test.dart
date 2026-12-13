@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart';
+import 'package:spiphoto_app/service/galerie_service.dart';
+import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
 import 'package:spiphoto_app/service/outils/simulation.dart';
 
@@ -46,5 +48,70 @@ void main() {
         EtatPriseDeVue.refusee);
     expect(PriseDeVueCamera.etatPourErreur('cameraNotFound'),
         EtatPriseDeVue.erreur);
+  });
+
+  group('simulation', () {
+    const photo = ReglagesPhoto(ouverture: 1.8, duree: 1 / 125, iso: 100);
+    final depart = photo.versExposition();
+
+    test('écart avec la photo', () {
+      expect(libelleEcartPhoto(0), 'Même exposition que la photo');
+      expect(libelleEcartPhoto(3), '+1 IL : plus claire que la photo');
+      expect(libelleEcartPhoto(-2), '−2/3 IL : plus sombre que la photo');
+    });
+
+    test('aucune remarque aux réglages de la photo', () {
+      expect(
+          remarquesSimulation(parametresSimulation(photo, depart),
+              reel: photo, images: 1),
+          isEmpty);
+    });
+
+    test('vitesse plus rapide : non simulable', () {
+      final p = parametresSimulation(
+          photo, depart.avec(Reglage.vitesse, depart.vitesse - 3));
+      final r = remarquesSimulation(p, reel: photo, images: 1);
+      expect(r.single, contains('1/125 s'));
+    });
+
+    test('pose longue sans images du viseur', () {
+      final p = parametresSimulation(
+          photo, depart.avec(Reglage.vitesse, vitesses.length - 1));
+      expect(remarquesSimulation(p, reel: photo, images: 0).single,
+          contains('pas simulée'));
+    });
+
+    test('pose longue plafonnée', () {
+      final p = parametresSimulation(
+          photo, depart.avec(Reglage.vitesse, vitesses.length - 1));
+      expect(remarquesSimulation(p, reel: photo, images: 16).single,
+          'Pose longue simulée sur 0,5 s au plus (16 images du viseur).');
+    });
+
+    test('pose longue complète : pas de remarque', () {
+      final p = parametresSimulation(
+          photo,
+          depart.avec(
+              Reglage.vitesse, vitesses.indexWhere((v) => v.$1 == '1/8')));
+      expect(remarquesSimulation(p, reel: photo, images: p.images), isEmpty);
+    });
+
+    test('enregistrement', () {
+      for (final r in ResultatEnregistrement.values) {
+        expect(messageEnregistrement(r), isNotEmpty);
+      }
+    });
+
+    test('légende du partage', () {
+      expect(
+        legendePartage(const Exposition(ouverture: 15, vitesse: 15, iso: 6)),
+        'Simulation SPIPHOTO : f/8 · 1/125 · ISO 400',
+      );
+    });
+  });
+
+  test('nom du fichier enregistré', () {
+    expect(GalerieService.nomFichier(DateTime(2026, 12, 3, 9, 5, 7)),
+        'SPIPHOTO_simulation_20261203_090507.jpg');
   });
 }

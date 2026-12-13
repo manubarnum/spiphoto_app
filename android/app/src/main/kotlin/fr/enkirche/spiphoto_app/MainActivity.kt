@@ -62,6 +62,9 @@ class MainActivity: FlutterActivity() {
                 }.also { EventChannel(messenger, Boussole.CANAL).setStreamHandler(it) }
             }
 
+            MethodChannel(messenger, Galerie.CANAL)
+                .setMethodCallHandler(Galerie(applicationContext))
+
             MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
                 if (call.method == "setWallpaper") {
                     val imageUrl = call.argument<String>("imageUrl")

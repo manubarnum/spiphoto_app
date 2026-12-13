@@ -1,3 +1,7 @@
+import 'package:spiphoto_app/interface/outils/textes_exposition.dart'
+    show ecartIL, libelleIso, libelleOuverture, libelleVitesse;
+import 'package:spiphoto_app/service/galerie_service.dart';
+import 'package:spiphoto_app/service/outils/exposition.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
 import 'package:spiphoto_app/service/outils/simulation.dart';
 
@@ -59,3 +63,46 @@ String? messageEtatPriseDeVue(EtatPriseDeVue etat) => switch (etat) {
 const String reglagesInconnus =
     'Ce téléphone n\'indique pas les réglages de la photo\u00A0: les '
     'simulations ne sont pas possibles.';
+
+/// Écart d'exposition de la simulation avec la photo.
+String libelleEcartPhoto(int tiers) => switch (tiers.sign) {
+      1 => '${ecartIL(tiers)}\u00A0: plus claire que la photo',
+      -1 => '${ecartIL(tiers)}\u00A0: plus sombre que la photo',
+      _ => 'Même exposition que la photo',
+    };
+
+/// Remarques sur ce que la simulation ne peut pas montrer. [images] est
+/// le nombre d'images du viseur réellement moyennées.
+List<String> remarquesSimulation(
+  ParametresSimulation p, {
+  required ReglagesPhoto reel,
+  required int images,
+}) {
+  return [
+    if (p.vitesseNonSimulable)
+      'Plus rapide que la photo (${dureeReelle(reel.duree)})\u00A0: un '
+          'mouvement déjà flou ne peut pas être figé après coup. Il faut '
+          'régler la vitesse à la prise de vue.',
+    if (p.images > 1 && images < 2)
+      'Ce téléphone ne fournit pas les images du viseur\u00A0: la pose '
+          'longue n\'est pas simulée.'
+    else if (p.images > images || p.rafalePlafonnee)
+      'Pose longue simulée sur ${_decimal(images * dureeImageFlux)}\u00A0s '
+          'au plus ($images images du viseur).',
+  ];
+}
+
+/// Message après l'enregistrement de la simulation dans la galerie.
+String messageEnregistrement(ResultatEnregistrement r) => switch (r) {
+      ResultatEnregistrement.enregistre =>
+        'Simulation enregistrée dans la galerie (Images › SPIPHOTO).',
+      ResultatEnregistrement.ancienAndroid =>
+        'L\'enregistrement demande Android 10 ou plus. Utilisez Partager.',
+      ResultatEnregistrement.echec =>
+        'L\'enregistrement n\'a pas pu se faire. Réessayez.',
+    };
+
+/// Légende du partage : « Simulation SPIPHOTO : f/8 · 1/125 · ISO 400 ».
+String legendePartage(Exposition e) =>
+    'Simulation SPIPHOTO : ${libelleOuverture(e.ouverture)} · '
+    '${libelleVitesse(e.vitesse)} · ${libelleIso(e.iso)}';

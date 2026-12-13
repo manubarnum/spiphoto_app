@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:spiphoto_app/interface/outils/examen_photo.dart';
 import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/prise_de_vue.dart';
@@ -177,13 +178,16 @@ class _PriseDeVueScreenState extends State<PriseDeVueScreen> {
   // ── Photo prise ───────────────────────────────────────────────────────
 
   Widget _examen(PhotoPrise photo) {
+    if (photo.reglages != null) {
+      return ExamenPhoto(
+          photo: photo, reel: photo.reglages!, onReprendre: _reprendre);
+    }
+    // Sans réglages réels, pas de simulation : la photo seule.
     return _avecCommandes(
       image: Center(child: Image.memory(photo.jpeg, fit: BoxFit.contain)),
       commandes: [
         Text(
-          photo.reglages == null
-              ? reglagesInconnus
-              : 'Photo prise à ${libelleReglagesPhoto(photo.reglages!)}',
+          reglagesInconnus,
           textAlign: TextAlign.center,
           style: TextStyle(color: context.spi.encreSecondaire, fontSize: 13),
         ),
