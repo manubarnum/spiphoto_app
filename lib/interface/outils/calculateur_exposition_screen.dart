@@ -143,9 +143,8 @@ class _CalculateurExpositionScreenState
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(top: 16, bottom: 24),
-        children: [
+      body: _Disposition(
+        apercu: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedButton<_Mode>(
@@ -213,12 +212,12 @@ class _CalculateurExpositionScreenState
           if (_mode == _Mode.equivalence)
             _Message(
               texte: _butee
-                  ? 'Limite atteinte : déverrouillez un autre réglage.'
+                  ? 'Limite atteinte\u00A0: déverrouillez un autre réglage.'
                   : (_avantGeste != null && _modifie != null
                           ? explicationEquivalence(
                               _avantGeste!, _expo, _modifie!)
                           : null) ??
-                      'Verrouillez un réglage, puis modifiez-en un autre : '
+                      'Verrouillez un réglage, puis modifiez-en un autre\u00A0: '
                           'le troisième compense, l\'exposition reste la '
                           'même.',
               alerte: _butee,
@@ -229,6 +228,8 @@ class _CalculateurExpositionScreenState
               reference: _reference,
               onDefinirReference: () => setState(() => _reference = _expo),
             ),
+        ],
+        reglages: [
           for (final Reglage r in Reglage.values)
             _LigneReglage(
               reglage: r,
@@ -240,11 +241,11 @@ class _CalculateurExpositionScreenState
               onChanged: (i) => _modifier(r, i),
             ),
           SwitchListTile(
-            title: const Text('Pas de 1/3 d\'IL'),
+            title: const Text('Pas de 1/3\u00A0d\'IL'),
             subtitle: Text(
               _pas == Pas.tiersIL
                   ? 'Réglages au tiers, comme sur la plupart des boîtiers'
-                  : 'Réglages par IL entier (un « diaph »)',
+                  : 'Réglages par IL entier (un «\u00A0diaph\u00A0»)',
               style: TextStyle(color: context.spi.encreSecondaire),
             ),
             value: _pas == Pas.tiersIL,
@@ -254,6 +255,51 @@ class _CalculateurExpositionScreenState
         ],
       ),
     );
+  }
+}
+
+/// Aperçu (bascule, vignette, explication ou jauge) au-dessus des réglages ;
+/// en paysage sur un écran assez large, côte à côte, pour voir l'effet d'un
+/// réglage pendant qu'on le manipule.
+class _Disposition extends StatelessWidget {
+  final List<Widget> apercu;
+  final List<Widget> reglages;
+
+  const _Disposition({required this.apercu, required this.reglages});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, contraintes) {
+      final bool colonnes = contraintes.maxWidth >= 600 &&
+          contraintes.maxWidth > contraintes.maxHeight;
+      if (!colonnes) {
+        return ListView(
+          padding: const EdgeInsets.only(top: 16, bottom: 24),
+          children: [...apercu, ...reglages],
+        );
+      }
+      return SafeArea(
+        top: false,
+        bottom: false,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 12, bottom: 16),
+                children: apercu,
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 8, bottom: 16),
+                children: reglages,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -311,7 +357,7 @@ class _LigneReglage extends StatelessWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.remove),
-                  tooltip: 'Moins de lumière : $nom',
+                  tooltip: 'Moins de lumière\u00A0: $nom',
                   onPressed:
                       actif && position - crans >= 0 ? () => pas(-1) : null,
                 ),
@@ -343,7 +389,7 @@ class _LigneReglage extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.add),
-                  tooltip: 'Plus de lumière : $nom',
+                  tooltip: 'Plus de lumière\u00A0: $nom',
                   onPressed: actif && position + crans <= dernier
                       ? () => pas(1)
                       : null,
@@ -354,8 +400,9 @@ class _LigneReglage extends StatelessWidget {
                     color: verrouille!
                         ? context.spi.mauve
                         : context.spi.encreTertiaire,
-                    tooltip:
-                        verrouille! ? '$nom verrouillé' : 'Verrouiller : $nom',
+                    tooltip: verrouille!
+                        ? '$nom verrouillé'
+                        : 'Verrouiller\u00A0: $nom',
                     onPressed: onVerrouiller,
                   ),
               ],
@@ -489,7 +536,7 @@ class _PanneauLibre extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Semantics(
-              label: 'Jauge d\'exposition : ${libelleEcart(ecart)}',
+              label: 'Jauge d\'exposition\u00A0: ${libelleEcart(ecart)}',
               child: SizedBox(
                 height: 42,
                 width: double.infinity,
@@ -504,7 +551,7 @@ class _PanneauLibre extends StatelessWidget {
               ),
             ),
             Text(
-              'Référence : $referenceTexte',
+              'Référence\u00A0: $referenceTexte',
               style:
                   TextStyle(color: context.spi.encreSecondaire, fontSize: 12),
             ),

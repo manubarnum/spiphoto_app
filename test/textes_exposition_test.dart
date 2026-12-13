@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
 
-const String nbsp = ' ';
+const String nbsp = '\u00A0';
 
 Exposition expo(double f, String vitesse, int iso) => Exposition(
       ouverture: ouvertures.indexOf(f),
@@ -16,7 +16,7 @@ void main() {
     expect(libelleOuverture(ouvertures.indexOf(5.6)), 'f/5.6');
     expect(libelleVitesse(vitesses.length - 1), '30″');
     expect(libelleIso(sensibilites.indexOf(6400)), 'ISO${nbsp}6400');
-    expect(libelleIso(sensibilites.indexOf(25600)), 'ISO${nbsp}25 600');
+    expect(libelleIso(sensibilites.indexOf(25600)), 'ISO${nbsp}25\u202F600');
   });
 
   test('quantités et écarts en IL', () {

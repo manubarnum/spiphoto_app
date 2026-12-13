@@ -1,13 +1,13 @@
 // Textes du calculateur d'exposition, en français (fonctions pures, sans
-// import Flutter, testées). Espaces insécables :   (avant « IL »,
-// avant les deux-points),   (séparateur des milliers).
+// import Flutter, testées). Espaces insécables : \u00A0 (avant « IL »,
+// avant les deux-points), \u202F (séparateur des milliers).
 import 'package:spiphoto_app/service/outils/exposition.dart';
 
 String libelleOuverture(int i) => 'f/${_nombre(ouvertures[i])}';
 
 String libelleVitesse(int i) => vitesses[i].$1;
 
-String libelleIso(int i) => 'ISO ${_milliers(sensibilites[i])}';
+String libelleIso(int i) => 'ISO\u00A0${_milliers(sensibilites[i])}';
 
 String libelleReglage(Reglage r, int i) => switch (r) {
       Reglage.ouverture => libelleOuverture(i),
@@ -26,9 +26,9 @@ String quantiteIL(int tiers) {
   final int t = tiers.abs();
   final int il = t ~/ 3;
   final int reste = t % 3;
-  if (reste == 0) return '$il IL';
-  if (il == 0) return '$reste/3 IL';
-  return '$il IL $reste/3';
+  if (reste == 0) return '$il\u00A0IL';
+  if (il == 0) return '$reste/3\u00A0IL';
+  return '$il\u00A0IL\u00A0$reste/3';
 }
 
 /// Écart signé : « +1 IL », « −2/3 IL », « 0 IL ».
@@ -57,7 +57,7 @@ String? explicationEquivalence(
   String etape(Reglage r) {
     final int delta = apres.index(r) - avant.index(r);
     return '${libelleReglage(r, avant.index(r))} → '
-        '${libelleReglage(r, apres.index(r))} : ${ecartIL(r.sens * delta)}';
+        '${libelleReglage(r, apres.index(r))}\u00A0: ${ecartIL(r.sens * delta)}';
   }
 
   if (apres.index(modifie) == avant.index(modifie)) return null;
@@ -75,7 +75,7 @@ String _nombre(double v) =>
 String _milliers(int n) {
   if (n < 10000) return '$n';
   final String s = '$n';
-  return '${s.substring(0, s.length - 3)} ${s.substring(s.length - 3)}';
+  return '${s.substring(0, s.length - 3)}\u202F${s.substring(s.length - 3)}';
 }
 
 // ── Légendes de la vignette ────────────────────────────────────────────────
@@ -109,11 +109,12 @@ String legendeGrain(int iso) {
 /// « ≈ mode A / Av (priorité ouverture) »… ; sans mode déterminé (aucun
 /// réglage encore modifié), rappelle les trois possibilités.
 String libelleModeBoitier(ModeBoitier? mode) => switch (mode) {
-      ModeBoitier.prioriteOuverture => '≈ mode A / Av (priorité ouverture)',
-      ModeBoitier.prioriteVitesse => '≈ mode S / Tv (priorité vitesse)',
-      ModeBoitier.manuelIsoAuto => '≈ mode M + ISO auto',
-      ModeBoitier.manuel => '≈ mode M (Manuel)',
-      null => '≈ mode A, S ou M + ISO auto, selon le réglage modifié',
+      ModeBoitier.prioriteOuverture =>
+        '≈\u00A0mode A / Av (priorité ouverture)',
+      ModeBoitier.prioriteVitesse => '≈\u00A0mode S / Tv (priorité vitesse)',
+      ModeBoitier.manuelIsoAuto => '≈\u00A0mode M + ISO auto',
+      ModeBoitier.manuel => '≈\u00A0mode M (Manuel)',
+      null => '≈\u00A0mode A, S ou M selon le réglage modifié',
     };
 
 /// Info-bulle du mode du boîtier.

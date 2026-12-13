@@ -54,7 +54,7 @@ class VignetteExposition extends StatelessWidget {
     return Column(
       children: [
         Semantics(
-          label: 'Illustration : profondeur de champ $profondeur, '
+          label: 'Illustration\u00A0: profondeur de champ $profondeur, '
               'mouvement $mouvement, grain $grain',
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),

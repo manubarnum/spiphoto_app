@@ -40,7 +40,8 @@ class OutilsScreen extends StatelessWidget {
         _CarteOutil(
           icone: Icons.exposure_outlined,
           titre: 'Calculateur d\'exposition',
-          description: 'Ouverture, vitesse, ISO : ce que l\'on perd sur un '
+          description:
+              'Ouverture, vitesse, ISO\u00A0: ce que l\'on perd sur un '
               'réglage se regagne sur un autre.',
           // Ouvert dans le navigateur de l'onglet : la nav basse reste.
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
