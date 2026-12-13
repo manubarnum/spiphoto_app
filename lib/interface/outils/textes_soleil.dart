@@ -169,3 +169,29 @@ const String aideLumieres =
     'Heure dorée\u00A0: soleil bas, de 6° au-dessus de l\'horizon à 4° '
     'au-dessous, lumière chaude et rasante. Heure bleue\u00A0: soleil de '
     '4° à 6° sous l\'horizon, ciel bleu profond et lumières de la ville.';
+
+/// Consigne de la boussole en direct d'après l'angle [relatif] (degrés, de
+/// −180 à +180, positif à droite) du lever ([lever] vrai) ou du coucher.
+String guideBoussole(double relatif, {required bool lever}) {
+  final int angle = relatif.abs().round();
+  if (angle <= 5) {
+    return lever
+        ? 'Vous faites face au lever du soleil.'
+        : 'Vous faites face au coucher du soleil.';
+  }
+  return 'Tournez-vous de $angle° vers la '
+      '${relatif > 0 ? 'droite' : 'gauche'}.';
+}
+
+/// « Téléphone orienté à 212° SO ».
+String libelleCapTelephone(double cap) =>
+    'Téléphone orienté à ${libelleCap(cap)}';
+
+const String messageEtalonnage =
+    'Calibrez la boussole\u00A0: faites un mouvement en 8 avec le '
+    'téléphone.';
+
+const String aideBoussole =
+    'Tenez le téléphone à plat, haut de l\'écran vers l\'horizon, ou debout, '
+    'objectif vers l\'horizon. Éloignez-le des objets métalliques et des '
+    'aimants.';

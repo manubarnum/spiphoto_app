@@ -11,7 +11,10 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import android.view.Surface
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.*
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,6 +24,12 @@ class MainActivity: FlutterActivity() {
 
     companion object {
         private const val ENGINE_ID = "spiphoto_engine"
+
+        // Activité affichée, pour l'orientation de l'écran lue par la
+        // boussole (une seule boussole pour le moteur, qui survit aux
+        // recréations de l'activité).
+        private var activite: WeakReference<MainActivity>? = null
+        private var boussole: Boussole? = null
     }
 
     // Poser un fond d'écran change les couleurs système (Material You) sur
@@ -43,8 +52,16 @@ class MainActivity: FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        activite = WeakReference(this)
+
         // Vérifier si flutterEngine n'est pas null
         flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
+            if (boussole == null) {
+                boussole = Boussole(applicationContext) {
+                    activite?.get()?.display?.rotation ?: Surface.ROTATION_0
+                }.also { EventChannel(messenger, Boussole.CANAL).setStreamHandler(it) }
+            }
+
             MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
                 if (call.method == "setWallpaper") {
                     val imageUrl = call.argument<String>("imageUrl")

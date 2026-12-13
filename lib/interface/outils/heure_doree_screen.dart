@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/boussole_directe.dart';
 import 'package:spiphoto_app/interface/outils/choix_lieu.dart';
 import 'package:spiphoto_app/interface/outils/frise_soleil.dart';
 import 'package:spiphoto_app/interface/outils/textes_soleil.dart';
@@ -89,6 +90,13 @@ class _HeureDoreeScreenState extends State<HeureDoreeScreen> {
                 lieu: lieu,
                 creneaux: c,
                 maintenant: _estAujourdhui ? _maintenant : null,
+              ),
+              BoussoleDirecte(
+                azimutLever: c.azimutLever,
+                azimutCoucher: c.azimutCoucher,
+                // L'après-midi (ou un autre jour : le lever d'abord).
+                coucherAuDepart:
+                    _estAujourdhui && _maintenant.isAfter(c.midiSolaire),
               ),
             ],
             reglages: [
