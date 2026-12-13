@@ -13,7 +13,7 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 - 🖥️ **Fond d'écran avec aperçu** — choix de l'écran (accueil, verrouillage ou les deux), recadrage (zoom et déplacement) dans une maquette aux proportions du téléphone, puis pose
 - ❤️ **Mes favoris** — les photos mises en favori, de la plus récente à la plus ancienne, synchronisées en temps réel
 - 👥 **Le Club** — les photos préférées des membres, triables par nombre de favoris ou par date, avec les membres qui les ont choisies ; en tête, un bandeau annonce le prochain rendez-vous du club (un tap ouvre l'agenda, la croix le masque)
-- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Heure dorée et heure bleue : pour un lieu (position du téléphone, commune recherchée ou lieu enregistré) et une date, frise de la journée, créneaux du matin et du soir, lever et coucher avec la direction du soleil, et une boussole en direct pour faire face au lever ou au coucher. Sans compte ; seule la recherche d'une commune utilise le réseau
+- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Heure dorée et heure bleue : pour un lieu (position du téléphone, commune recherchée ou lieu enregistré) et une date, frise de la journée, créneaux du matin et du soir, lever et coucher avec la direction du soleil, et une boussole en direct pour faire face au lever ou au coucher. Prise de vue : une photo, puis l'effet d'autres réglages simulé dessus (flou de l'arrière-plan, pose longue, exposition, grain), en avant / après, à enregistrer ou partager ; ouverte aussi depuis le calculateur et la profondeur de champ avec leurs réglages. Sans compte ; seuls la recherche d'une commune et le premier téléchargement du modèle de détourage utilisent le réseau
 - 📅 **Agenda du Club** — les rendez-vous à venir du calendrier Google du club, regroupés par mois, avec description dépliable et lieu ouvert dans l'application de cartes ; les événements récurrents et sur plusieurs jours sont pris en charge
 - 👤 **Compte** — connexion Google réservée aux comptes **@spiphoto.fr**, depuis l'icône en haut à droite ; suppression du compte, de son nom et de tous ses favoris depuis « Mon compte » (le compte Google n'est pas touché, voir la [politique de confidentialité](https://www.spiphoto.fr/politique-confidentialite-app/))
 - 🌗 **Mode jour / nuit** — même palette et même comportement que le site : suit le réglage du téléphone, puis garde le choix de l'utilisateur
@@ -36,6 +36,9 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 | `share_plus` | Partage natif d'images |
 | `shared_preferences` | Mémorisation du mode jour / nuit, des sources, du pas du calculateur, du format de capteur et des lieux de l'outil heure dorée |
 | `geolocator` | Position approximative du téléphone (outil heure dorée), lue à la demande et jamais transmise |
+| `camera` | Viseur et photo de l'outil prise de vue (avec la rafale d'images du viseur) |
+| `image` | Lecture des EXIF et traitements des simulations (Dart pur) |
+| `google_mlkit_subject_segmentation` | Détourage du sujet sur le téléphone, pour simuler le flou de l'arrière-plan |
 | Géoplateforme (IGN, ex-API Adresse) | Recherche d'une commune par son nom (outil heure dorée), sans clé |
 | `url_launcher` | Ouverture du site du club et des lieux dans l'app de cartes |
 
@@ -80,6 +83,9 @@ lib/
 │       ├── frise_soleil.dart          # Frise de la journée et flèche de direction
 │       ├── choix_lieu.dart            # Choix du lieu (position, recherche, lieux enregistrés)
 │       ├── boussole_directe.dart      # Boussole en direct (cadran, consigne, étalonnage)
+│       ├── prise_de_vue_screen.dart   # Prise de vue : viseur et photo
+│       ├── examen_photo.dart          # Simulation des réglages sur la photo (avant / après)
+│       ├── textes_prise_de_vue.dart   # Textes de la prise de vue (fonctions pures)
 │       └── textes_soleil.dart         # Textes de l'heure dorée (fonctions pures)
 └── service/
     ├── outils/
@@ -90,7 +96,13 @@ lib/
     │   ├── soleil.dart                # Position du soleil, heure dorée et heure bleue (NOAA, Dart pur)
     │   ├── lieux.dart                 # Lieux : modèle, réponses de la Géoplateforme, fuseaux
     │   ├── lieux_service.dart         # Lieu courant, lieux enregistrés, recherche, position
-    │   └── boussole.dart              # Lecture de la boussole native (EventChannel)
+    │   ├── boussole.dart              # Lecture de la boussole native (EventChannel)
+    │   ├── prise_de_vue.dart          # Appareil photo, photo et rafale du viseur
+    │   ├── exif_photo.dart            # Réglages réels lus dans les EXIF
+    │   ├── simulation.dart            # Paramètres des simulations (Dart pur)
+    │   ├── traitement_image.dart      # Rafale, flou, gain, grain (Dart pur)
+    │   ├── atelier_simulation.dart    # Rendu des simulations dans des isolates, caches
+    │   └── detourage.dart             # Détourage du sujet (ML Kit)
     ├── sources/
     │   ├── modeles.dart               # Album, PageAlbums, SourceConfig, Categorie
     │   ├── source_photos.dart         # Interface commune des sources de photos
@@ -105,10 +117,12 @@ lib/
     ├── firestore.rules                # Règles de sécurité Firestore (référence)
     ├── theme_service.dart             # Choix jour / nuit persistant
     ├── share_service.dart             # Partage d'images
+    ├── galerie_service.dart           # Enregistrement dans la galerie (MethodChannel Android)
     └── wallpaper_service.dart         # Fond d'écran (MethodChannel Android)
 
 android/app/src/main/kotlin/.../MainActivity.kt   # Pose du fond d'écran (recadrage), moteur Flutter en cache
 android/app/src/main/kotlin/.../Boussole.kt       # Cap du téléphone pour la boussole en direct
+android/app/src/main/kotlin/.../Galerie.kt        # Enregistrement d'une photo dans la galerie (MediaStore)
 test/
 ├── agenda_service_test.dart           # Lecture du calendrier iCal
 ├── exposition_test.dart               # Calcul d'exposition, effets, mode du boîtier
@@ -119,6 +133,10 @@ test/
 ├── lieux_test.dart                    # Lieux, réponses de la Géoplateforme, heure de Paris
 ├── textes_soleil_test.dart            # Textes de l'heure dorée
 ├── boussole_test.dart                 # Boussole : événements natifs, angle relatif, consignes
+├── simulation_test.dart               # Paramètres des simulations, réglages de départ
+├── exif_photo_test.dart               # Lecture des EXIF
+├── traitement_image_test.dart         # Rafale, rotation, gain, grain, flou, masque
+├── textes_prise_de_vue_test.dart      # Textes de la prise de vue
 ├── favorites_service_test.dart        # Favoris et fiches du Club
 ├── image_wp_info_test.dart            # Modèle des images WordPress
 ├── sources_test.dart                  # Sources de photos (modèles, spiphoto.fr)

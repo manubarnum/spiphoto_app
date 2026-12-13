@@ -214,3 +214,23 @@ class CarteReglage extends StatelessWidget {
     );
   }
 }
+
+/// Bouton « Essayer avec l'appareil photo », en bas des réglages d'un
+/// outil : ouvre la prise de vue avec ses réglages.
+class BoutonEssayerPhoto extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const BoutonEssayerPhoto({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.photo_camera_outlined),
+        label: const Text('Essayer avec l\'appareil photo'),
+      ),
+    );
+  }
+}

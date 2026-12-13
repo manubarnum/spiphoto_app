@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:extended_image/extended_image.dart' show getCachedImageFile;
 import 'package:http/http.dart' as http;
@@ -40,6 +41,22 @@ class ShareService {
         files: [XFile(copie.path)],
         text: caption,
       ),
+    );
+  }
+
+  /// Ouvre la feuille de partage avec une image produite par l'appli
+  /// ([octets], enregistrés sous [nom] dans un dossier temporaire vidé à
+  /// chaque partage).
+  Future<void> partagerOctets(Uint8List octets, String nom,
+      {String? legende}) async {
+    final Directory dossier =
+        Directory('${(await getTemporaryDirectory()).path}/partage');
+    if (dossier.existsSync()) dossier.deleteSync(recursive: true);
+    dossier.createSync();
+    final File fichier = File('${dossier.path}/$nom');
+    await fichier.writeAsBytes(octets);
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(fichier.path)], text: legende),
     );
   }
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/prise_de_vue_screen.dart';
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart';
+import 'package:spiphoto_app/interface/outils/textes_prise_de_vue.dart'
+    show OrigineReglages;
 import 'package:spiphoto_app/interface/outils/vignette_exposition.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
@@ -224,6 +227,17 @@ class _CalculateurExpositionScreenState
             value: _pas == Pas.tiersIL,
             activeTrackColor: SpiColors.olive,
             onChanged: _changerPas,
+          ),
+          BoutonEssayerPhoto(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => PriseDeVueScreen(
+                origine: OrigineReglages.calculateur,
+                ouverture: _expo.ouverture,
+                vitesse: _expo.vitesse,
+                ecartEnTiers:
+                    _mode == _Mode.libre ? _expo.ecartEnTiers(_reference) : 0,
+              ),
+            )),
           ),
         ],
       ),
