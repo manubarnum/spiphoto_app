@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/balance_blancs_screen.dart';
 import 'package:spiphoto_app/interface/outils/capteurs_focales_screen.dart';
 import 'package:spiphoto_app/interface/outils/calculateur_exposition_screen.dart';
 import 'package:spiphoto_app/interface/outils/heure_doree_screen.dart';
@@ -68,6 +69,15 @@ class OutilsScreen extends StatelessWidget {
               'les boîtiers\u00A0: focale équivalente et angle de champ.',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const CapteursFocalesScreen(),
+          )),
+        ),
+        _CarteOutil(
+          icone: Icons.wb_auto_outlined,
+          titre: 'Balance des blancs',
+          description: 'Pourquoi une photo bleuit ou vire à l\'orange\u00A0: '
+              'le réglage compense la couleur de la lumière.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const BalanceBlancsScreen(),
           )),
         ),
         _CarteOutil(
