@@ -1,0 +1,79 @@
+// Textes de l'outil balance des blancs, en français (fonctions pures, sans
+// import Flutter, testées). Espace fine insécable pour les milliers
+// (« 5 500 K »), espace insécable avant l'unité.
+import 'package:spiphoto_app/service/outils/balance_blancs.dart';
+
+String nomLumiere(Lumiere l) => switch (l) {
+      Lumiere.bougie => 'Bougie',
+      Lumiere.ampoule => 'Ampoule',
+      Lumiere.neon => 'Néon',
+      Lumiere.soleil => 'Soleil',
+      Lumiere.flash => 'Flash',
+      Lumiere.nuageux => 'Nuageux',
+      Lumiere.ombre => 'Ombre',
+    };
+
+/// « 5 500 K », « 10 000 K ».
+String libelleKelvin(double kelvin) {
+  final int k = kelvin.round();
+  final String s = k >= 1000
+      ? '${k ~/ 1000}\u202F${(k % 1000).toString().padLeft(3, '0')}'
+      : '$k';
+  return '$s\u00A0K';
+}
+
+/// Où l'on est : « en plein soleil (5 500 K) », « sous une lumière à
+/// 4 300 K ».
+String _sousLumiere(double kelvin) {
+  final Lumiere? l = lumiereDe(kelvin);
+  final String k = libelleKelvin(kelvin);
+  return switch (l) {
+    Lumiere.bougie => 'à la bougie ($k)',
+    Lumiere.ampoule => 'sous une ampoule ($k)',
+    Lumiere.neon => 'sous un néon ($k)',
+    Lumiere.soleil || Lumiere.flash => 'en plein soleil ($k)',
+    Lumiere.nuageux => 'par temps nuageux ($k)',
+    Lumiere.ombre => 'à l\'ombre ($k)',
+    null => 'sous une lumière à $k',
+  };
+}
+
+/// « Réglage ampoule (3 200 K) », « Réglage à 4 300 K ».
+String _reglage(double kelvin) {
+  final Lumiere? l = lumiereDe(kelvin);
+  final String k = libelleKelvin(kelvin);
+  return l == null
+      ? 'Réglage à $k'
+      : 'Réglage ${nomLumiere(l).toLowerCase()} ($k)';
+}
+
+/// Message principal : « Réglage ampoule (3 200 K) en plein soleil
+/// (5 500 K) : la photo bleuit. »
+String messageBalance(double sceneK, double reglageK) =>
+    switch (dominante(sceneK, reglageK)) {
+      Dominante.neutre =>
+        'Réglage accordé à la lumière\u00A0: les blancs restent blancs.',
+      Dominante.bleue =>
+        '${_reglage(reglageK)} ${_sousLumiere(sceneK)}\u00A0: la photo bleuit.',
+      Dominante.orange => '${_reglage(reglageK)} ${_sousLumiere(sceneK)}'
+          '\u00A0: la photo vire à l\'orange.',
+    };
+
+/// Pourquoi : l'appareil compense la lumière qu'il croit avoir.
+String? explicationBalance(double sceneK, double reglageK) =>
+    switch (dominante(sceneK, reglageK)) {
+      Dominante.neutre => null,
+      Dominante.bleue => 'L\'appareil croit la lumière plus chaude qu\'elle '
+          'n\'est et ajoute du bleu pour la compenser.',
+      Dominante.orange => 'L\'appareil croit la lumière plus froide qu\'elle '
+          'n\'est et ajoute de l\'orange pour la compenser.',
+    };
+
+/// Teinte restante (néon) : null si elle ne se voit pas.
+String? messageTeinte(double teinteScene, double teinteReglage) {
+  final double e = teinteScene - teinteReglage;
+  if (e.abs() < 0.2) return null;
+  return e > 0
+      ? 'Dominante verte\u00A0: poussez la teinte vers le magenta.'
+      : 'Dominante magenta\u00A0: poussez la teinte vers le vert.';
+}
