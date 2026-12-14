@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spiphoto_app/interface/outils/textes_capteurs.dart';
 import 'package:spiphoto_app/service/outils/capteurs.dart';
-import 'package:spiphoto_app/service/outils/profondeur_champ.dart';
 
 const String nbsp = '\u00A0';
 
@@ -34,15 +33,22 @@ void main() {
   });
 
   test('ouvertures', () {
-    expect(libelleOuvertureProche(nombreOuvertureExact(12)), 'f/5.6');
-    expect(libelleOuvertureProche(2.8), 'f/2.8');
-    expect(libelleOuvertureProche(1.8 * 5.4), 'f/10');
-    expect(libelleOuvertureProche(22 * 5.4), 'f/114');
-    expect(libelleOuvertureProche(32), 'f/32');
+    expect(libelleOuvertureCalculee(2.8), 'f/2.8');
+    expect(libelleOuvertureCalculee(2.8 * 1.5), 'f/4.2');
+    expect(libelleOuvertureCalculee(4.0), 'f/4');
+    expect(libelleOuvertureCalculee(1.8 * 5.4), 'f/9.7');
+    expect(libelleOuvertureCalculee(22 * 5.4), 'f/119');
     expect(
         phraseOuvertureEquivalente(2.8, Capteur.microQuatreTiers),
         'f/2.8 sur Micro 4/3 floute l\'arrière-plan comme f/5.6 '
         'en plein format, à cadrage égal.');
     expect(phraseOuvertureEquivalente(2.8, Capteur.pleinFormat), isNull);
+  });
+
+  test('lien et légende', () {
+    expect(libelleLienProfondeur(Capteur.apsC), 'Voir la profondeur de champ');
+    expect(libelleLienProfondeur(Capteur.unPouce), contains('Micro 4/3'));
+    expect(legendeCadrage(depasse: false), isNot(contains('dépasse')));
+    expect(legendeCadrage(depasse: true), endsWith('dépasse la photo.'));
   });
 }

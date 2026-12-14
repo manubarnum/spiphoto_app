@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/textes_capteurs.dart';
@@ -104,20 +106,32 @@ class _EchellePainter extends CustomPainter {
 }
 
 /// La même photo vue par chaque capteur derrière le même objectif : la
-/// photo entière est le champ du plein format, chaque cadre celui d'un
-/// capteur plus petit (dimensions réelles). Hors du cadre choisi, l'image
-/// est assombrie.
+/// photo entière est le champ du plein format à [focaleReference] ; chaque
+/// cadre, celui d'un capteur (dimensions réelles) à la [focale] choisie.
+/// Hors du cadre choisi, l'image est assombrie.
 class CadragePhoto extends StatelessWidget {
   static const String image = 'assets/outils/cadrage.jpg';
 
-  final Capteur choisi;
+  /// Focale plein format qui donne le champ de la photo entière.
+  static const double focaleReference = 24;
 
-  const CadragePhoto({super.key, required this.choisi});
+  final Capteur choisi;
+  final double focale;
+
+  const CadragePhoto({super.key, required this.choisi, required this.focale});
+
+  /// Le champ du capteur choisi dépasse la photo.
+  static bool depasse(double focale, Capteur choisi) {
+    final (double l, double h) =
+        champRelatif(focale, choisi, focaleReference: focaleReference);
+    return l > 1.0001 || h > 1.0001;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Cadrage ${surCapteur(choisi)} sur une photo de paysage',
+      label: 'Cadrage d\'un ${libelleFocaleMm(focale)} ${surCapteur(choisi)} '
+          'sur une photo de paysage',
       child: ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: AspectRatio(
@@ -126,7 +140,9 @@ class CadragePhoto extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               Image.asset(image, fit: BoxFit.cover),
-              CustomPaint(painter: _CadresPainter(choisi: choisi)),
+              CustomPaint(
+                painter: _CadresPainter(choisi: choisi, focale: focale),
+              ),
             ],
           ),
         ),
@@ -137,37 +153,42 @@ class CadragePhoto extends StatelessWidget {
 
 class _CadresPainter extends CustomPainter {
   final Capteur choisi;
+  final double focale;
 
-  _CadresPainter({required this.choisi});
+  _CadresPainter({required this.choisi, required this.focale});
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset centre = size.center(Offset.zero);
-    Rect rect(Capteur c) => Rect.fromCenter(
-          center: centre,
-          width: size.width * c.largeur / Capteur.pleinFormat.largeur,
-          height: size.height * c.hauteur / Capteur.pleinFormat.hauteur,
-        );
+    final Rect photo = Offset.zero & size;
+    Rect rect(Capteur c) {
+      final (double l, double h) = champRelatif(focale, c,
+          focaleReference: CadragePhoto.focaleReference);
+      return Rect.fromCenter(
+        center: centre,
+        width: size.width * l,
+        height: size.height * h,
+      );
+    }
 
     final Rect r = rect(choisi);
-    if (choisi != Capteur.pleinFormat) {
-      final Path dehors = Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRect(Offset.zero & size)
-        ..addRect(r);
-      canvas.drawPath(dehors, Paint()..color = const Color(0x8C000000));
-    }
+    final Path dehors = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(photo)
+      ..addRect(r);
+    canvas.drawPath(dehors, Paint()..color = const Color(0x8C000000));
 
     final Paint contour = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
       ..color = const Color(0x99FFFFFF);
     for (final Capteur c in Capteur.values) {
-      if (c == choisi || c == Capteur.pleinFormat) continue;
-      canvas.drawRect(rect(c), contour);
+      if (c != choisi) canvas.drawRect(rect(c), contour);
     }
+    // Le cadre choisi reste visible même s'il déborde de la photo.
+    final Rect visible = r.intersect(photo).deflate(1);
     canvas.drawRect(
-      r.deflate(1),
+      visible,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
@@ -175,7 +196,7 @@ class _CadresPainter extends CustomPainter {
     );
 
     // Nom du capteur au-dessus du cadre choisi (dedans s'il n'y a pas la
-    // place, pour le plein format), sur un fond sombre.
+    // place), sur un fond sombre.
     final TextPainter nom = TextPainter(
       text: TextSpan(
         text: libelleCapteur(choisi),
@@ -188,13 +209,17 @@ class _CadresPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     final double hauteur = nom.height + 4;
-    final double haut =
-        r.top - hauteur - 2 >= 0 ? r.top - hauteur - 2 : r.top + 2;
-    final Rect fond = Rect.fromLTWH(r.left, haut, nom.width + 8, hauteur);
+    final double haut = visible.top - hauteur - 2 >= 0
+        ? visible.top - hauteur - 2
+        : visible.top + 2;
+    final double gauche =
+        visible.left.clamp(0, max(0.0, size.width - nom.width - 8));
+    final Rect fond = Rect.fromLTWH(gauche, haut, nom.width + 8, hauteur);
     canvas.drawRect(fond, Paint()..color = const Color(0x99000000));
     nom.paint(canvas, fond.topLeft + const Offset(4, 2));
   }
 
   @override
-  bool shouldRepaint(_CadresPainter old) => old.choisi != choisi;
+  bool shouldRepaint(_CadresPainter old) =>
+      old.choisi != choisi || old.focale != focale;
 }

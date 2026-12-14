@@ -54,4 +54,33 @@ void main() {
       expect(c.crans, contains(c.focaleDeDepart), reason: c.name);
     }
   });
+
+  test('champ relatif au plein format de référence', () {
+    final (double l, double h) =
+        champRelatif(24, Capteur.pleinFormat, focaleReference: 24);
+    expect((l, h), (1.0, 1.0));
+    final (double la, double ha) =
+        champRelatif(50, Capteur.apsC, focaleReference: 24);
+    expect(la, closeTo(23.5 * 24 / (36 * 50), 1e-9));
+    expect(ha, closeTo(15.6 * 24 / (24 * 50), 1e-9));
+    expect(champRelatif(12, Capteur.pleinFormat, focaleReference: 24).$1, 2);
+  });
+
+  test('passage vers l\'outil profondeur de champ', () {
+    expect(formatProfondeur(Capteur.apsCCanon), FormatCapteur.apsC);
+    expect(formatProfondeur(Capteur.unPouce), FormatCapteur.microQuatreTiers);
+    expect(formatProfondeur(Capteur.smartphone), FormatCapteur.smartphone);
+    // 50 mm APS-C : même focale dans la liste APS-C.
+    final int i = focaleProfondeur(50, Capteur.apsC);
+    expect(FormatCapteur.apsC.focales[i].mm, 50);
+    // 50 mm APS-C Canon (80 mm éq.) : 55 mm APS-C (82,5 mm éq.).
+    expect(
+        FormatCapteur.apsC.focales[focaleProfondeur(50, Capteur.apsCCanon)].mm,
+        55);
+    // 5 mm sur téléphone (27 mm éq.) : module principal (26 mm éq.).
+    expect(
+        FormatCapteur.smartphone
+            .focales[focaleProfondeur(5, Capteur.smartphone)].equivalent,
+        26);
+  });
 }

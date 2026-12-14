@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/profondeur_champ_screen.dart';
 import 'package:spiphoto_app/interface/outils/textes_capteurs.dart';
+import 'package:spiphoto_app/interface/outils/textes_exposition.dart'
+    show libelleOuverture;
 import 'package:spiphoto_app/interface/outils/visuels_capteurs.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/capteurs.dart';
+import 'package:spiphoto_app/service/outils/exposition.dart';
 
 /// Outil capteurs et focales : focale équivalente et angle de champ selon
 /// la taille du capteur, capteurs à l'échelle, cadrage sur une photo.
@@ -15,8 +19,11 @@ class CapteursFocalesScreen extends StatefulWidget {
 }
 
 class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
+  static final int _ouvertureDeDepart = ouvertures.indexOf(2.8);
+
   Capteur _capteur = Capteur.parDefaut;
   late double _focale = _capteur.focaleDeDepart;
+  int _ouverture = _ouvertureDeDepart;
 
   int get _index => _capteur.crans.indexOf(cranLePlusProche(_focale, _capteur));
 
@@ -35,13 +42,33 @@ class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
 
   void _changerFocale(double focale) => setState(() => _focale = focale);
 
-  void _reinitialiser() => setState(() => _focale = _capteur.focaleDeDepart);
+  void _changerOuverture(int index) =>
+      setState(() => _ouverture = index.clamp(0, ouvertures.length - 1));
+
+  void _reinitialiser() => setState(() {
+        _focale = _capteur.focaleDeDepart;
+        _ouverture = _ouvertureDeDepart;
+      });
+
+  void _ouvrirProfondeur() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ProfondeurChampScreen(
+        format: formatProfondeur(_capteur),
+        focale: focaleProfondeur(_focale, _capteur),
+        ouverture: _ouverture,
+      ),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
     final List<double> crans = _capteur.crans;
     final double? plusLongue = focaleSuivante(_focale, _capteur);
     final double? plusCourte = focalePrecedente(_focale, _capteur);
+    final int derniereOuverture = ouvertures.length - 1;
+    // Ouverture orientée comme dans le calculateur : f/22 à gauche, f/1.4
+    // à droite (vers la droite = plus ouvert = plus de flou).
+    final int positionOuverture = derniereOuverture - _ouverture;
 
     return Scaffold(
       backgroundColor: context.spi.fond,
@@ -49,7 +76,7 @@ class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
         context,
         titre: 'Capteurs et focales',
         aideReinitialiser:
-            'Revenir à ${libelleFocaleMm(_capteur.focaleDeDepart)}',
+            'Revenir à ${libelleFocaleMm(_capteur.focaleDeDepart)}, f/2.8',
         onReinitialiser: _reinitialiser,
       ),
       body: DispositionOutil(
@@ -85,14 +112,12 @@ class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: CadragePhoto(choisi: _capteur),
+            child: CadragePhoto(choisi: _capteur, focale: _focale),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
             child: Text(
-              'Même objectif, capteurs différents\u00A0: la photo entière '
-              'est le champ du plein format\u00A0; plus le capteur est '
-              'petit, plus il recadre, comme une focale plus longue.',
+              legendeCadrage(depasse: CadragePhoto.depasse(_focale, _capteur)),
               style: TextStyle(
                 color: context.spi.encreSecondaire,
                 fontSize: 12,
@@ -117,6 +142,27 @@ class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
             onPlus:
                 plusLongue != null ? () => _changerFocale(plusLongue) : null,
             onCurseur: (v) => _changerFocale(crans[v.round()]),
+          ),
+          CarteReglage(
+            nom: 'Ouverture',
+            valeur: libelleOuverture(_ouverture),
+            curseur: positionOuverture.toDouble(),
+            max: derniereOuverture.toDouble(),
+            divisions: derniereOuverture,
+            etiquetteCurseur: libelleOuverture(_ouverture),
+            aideMoins: 'Fermer le diaphragme',
+            aidePlus: 'Ouvrir le diaphragme',
+            onMoins: _ouverture < derniereOuverture
+                ? () => _changerOuverture(_ouverture + 1)
+                : null,
+            onPlus:
+                _ouverture > 0 ? () => _changerOuverture(_ouverture - 1) : null,
+            onCurseur: (v) => _changerOuverture(derniereOuverture - v.round()),
+          ),
+          _FlouEquivalent(
+            capteur: _capteur,
+            ouverture: ouvertures[_ouverture],
+            onProfondeur: _ouvrirProfondeur,
           ),
         ],
       ),
@@ -165,6 +211,55 @@ class _Resultats extends StatelessWidget {
                 color: context.spi.encreSecondaire,
                 fontSize: 12,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Flou d'arrière-plan équivalent en plein format, et lien vers l'outil
+/// profondeur de champ avec les mêmes réglages.
+class _FlouEquivalent extends StatelessWidget {
+  final Capteur capteur;
+  final double ouverture;
+  final VoidCallback onProfondeur;
+
+  const _FlouEquivalent({
+    required this.capteur,
+    required this.ouverture,
+    required this.onProfondeur,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final String? phrase = phraseOuvertureEquivalente(ouverture, capteur);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 5),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Column(
+          children: [
+            Text(
+              phrase ??
+                  'Le plein format sert de référence\u00A0: à cadrage égal, '
+                      'un plus petit capteur floute moins l\'arrière-plan.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: context.spi.encre,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onProfondeur,
+              icon: const Icon(Icons.center_focus_strong_outlined, size: 18),
+              label: Text(
+                libelleLienProfondeur(capteur),
+                textAlign: TextAlign.center,
+              ),
+              style: TextButton.styleFrom(foregroundColor: context.spi.mauve),
             ),
           ],
         ),

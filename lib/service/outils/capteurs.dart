@@ -12,6 +12,8 @@
 
 import 'dart:math';
 
+import 'package:spiphoto_app/service/outils/profondeur_champ.dart';
+
 /// Diagonale du plein format 24 × 36, en mm.
 final double diagonalePleinFormat = sqrt(36 * 36 + 24 * 24);
 
@@ -117,6 +119,21 @@ AngleDeChamp angleDeChamp(double focale, Capteur capteur) {
 double ouvertureEquivalente(double ouverture, Capteur capteur) =>
     ouverture * capteur.coefficient;
 
+/// Champ de [capteur] derrière une focale réelle [focale], en part de celui
+/// du plein format derrière [focaleReference] : (largeur, hauteur). Au-delà
+/// de 1, le champ est plus large que la référence.
+(double, double) champRelatif(
+  double focale,
+  Capteur capteur, {
+  required double focaleReference,
+}) {
+  final double k = focaleReference / focale;
+  return (
+    capteur.largeur / Capteur.pleinFormat.largeur * k,
+    capteur.hauteur / Capteur.pleinFormat.hauteur * k,
+  );
+}
+
 /// Cran suivant (plus long) après [focale], ou null au bout.
 double? focaleSuivante(double focale, Capteur capteur) {
   for (final c in capteur.crans) {
@@ -146,3 +163,20 @@ double cranLePlusProche(double focale, Capteur capteur) {
   }
   return meilleur;
 }
+
+/// Format de l'outil profondeur de champ le plus proche de [capteur] :
+/// l'APS-C Canon y devient APS-C, le 1 pouce Micro 4/3.
+FormatCapteur formatProfondeur(Capteur capteur) => switch (capteur) {
+      Capteur.pleinFormat => FormatCapteur.pleinFormat,
+      Capteur.apsC || Capteur.apsCCanon => FormatCapteur.apsC,
+      Capteur.microQuatreTiers ||
+      Capteur.unPouce =>
+        FormatCapteur.microQuatreTiers,
+      Capteur.smartphone => FormatCapteur.smartphone,
+    };
+
+/// Index, dans les focales de [formatProfondeur], de celle qui cadre le
+/// plus comme [focale] sur [capteur].
+int focaleProfondeur(double focale, Capteur capteur) =>
+    formatProfondeur(capteur)
+        .focaleEquivalenteA(Focale(focale, focaleEquivalente(focale, capteur)));
