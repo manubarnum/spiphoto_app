@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/capteurs_focales_screen.dart';
 import 'package:spiphoto_app/interface/outils/calculateur_exposition_screen.dart';
 import 'package:spiphoto_app/interface/outils/heure_doree_screen.dart';
 import 'package:spiphoto_app/interface/outils/prise_de_vue_screen.dart';
@@ -58,6 +59,15 @@ class OutilsScreen extends StatelessWidget {
               'la distance, et l\'hyperfocale.',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const ProfondeurChampScreen(),
+          )),
+        ),
+        _CarteOutil(
+          icone: Icons.crop_free,
+          titre: 'Capteurs et focales',
+          description: 'Pourquoi un 50\u00A0mm ne cadre pas pareil sur tous '
+              'les boîtiers\u00A0: focale équivalente et angle de champ.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const CapteursFocalesScreen(),
           )),
         ),
         _CarteOutil(

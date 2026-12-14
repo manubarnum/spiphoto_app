@@ -16,7 +16,22 @@ import 'package:spiphoto_app/service/outils/profondeur_champ.dart';
 /// Outil profondeur de champ : format du capteur, focale, ouverture et
 /// distance de mise au point → zone nette, schéma de profil, hyperfocale.
 class ProfondeurChampScreen extends StatefulWidget {
-  const ProfondeurChampScreen({super.key});
+  /// Réglages de départ venus d'un autre outil (capteurs et focales) ;
+  /// un format fourni ne remplace pas le format mémorisé.
+  final FormatCapteur? format;
+
+  /// Index dans les focales de [format].
+  final int? focale;
+
+  /// Index dans la table [ouvertures].
+  final int? ouverture;
+
+  const ProfondeurChampScreen({
+    super.key,
+    this.format,
+    this.focale,
+    this.ouverture,
+  });
 
   @override
   State<ProfondeurChampScreen> createState() => _ProfondeurChampScreenState();
@@ -28,10 +43,10 @@ class _ProfondeurChampScreenState extends State<ProfondeurChampScreen> {
 
   final PreferencesProfondeur _prefs = PreferencesProfondeur.instance;
 
-  late FormatCapteur _format = _prefs.format.value;
-  late int _focale = _format.focaleDeDepart;
-  int _ouverture = _ouvertureDeDepart;
-  double _distance = _distanceDeDepart;
+  late FormatCapteur _format = widget.format ?? _prefs.format.value;
+  late int _focale = widget.focale ?? _format.focaleDeDepart;
+  late int _ouverture = widget.ouverture ?? _ouvertureDeDepart;
+  late double _distance = max(_distanceDeDepart, _distanceMin);
 
   Focale get _f => _format.focales[_focale];
   double get _distanceMin => distanceMinimale(_f);
@@ -39,6 +54,7 @@ class _ProfondeurChampScreenState extends State<ProfondeurChampScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.format != null) return;
     _prefs.charger().then((_) {
       if (!mounted || _prefs.format.value == _format) return;
       setState(() {

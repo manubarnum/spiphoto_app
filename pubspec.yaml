@@ -52,3 +52,4 @@ flutter:
     - android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
     - android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
     - assets/icons/mon_logo1.png
+    - assets/outils/cadrage.jpg
