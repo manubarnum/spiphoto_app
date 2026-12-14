@@ -42,4 +42,11 @@ void main() {
     expect(messageTeinte(0, 0.5), contains('vers le vert'));
     expect(messageTeinte(0.5, 0.4), isNull);
   });
+
+  test('teinte du réglage', () {
+    expect(libelleTeinte(0), 'Neutre');
+    expect(libelleTeinte(0.04), 'Neutre');
+    expect(libelleTeinte(0.5), 'Magenta 5');
+    expect(libelleTeinte(-0.3), 'Vert 3');
+  });
 }

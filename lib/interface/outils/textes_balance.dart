@@ -77,3 +77,11 @@ String? messageTeinte(double teinteScene, double teinteReglage) {
       ? 'Dominante verte\u00A0: poussez la teinte vers le magenta.'
       : 'Dominante magenta\u00A0: poussez la teinte vers le vert.';
 }
+
+/// Teinte du réglage, de -1 à +1, en crans de 0 à 10 : « Neutre »,
+/// « Magenta 5 » (le réglage retire du vert), « Vert 3 ».
+String libelleTeinte(double teinte) {
+  final int n = (teinte.abs() * 10).round();
+  if (n == 0) return 'Neutre';
+  return teinte > 0 ? 'Magenta $n' : 'Vert $n';
+}
