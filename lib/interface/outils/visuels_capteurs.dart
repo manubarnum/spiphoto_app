@@ -5,28 +5,33 @@ import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/textes_capteurs.dart';
 import 'package:spiphoto_app/service/outils/capteurs.dart';
 
-/// Les capteurs à l'échelle, centrés sur l'axe de l'objectif : le capteur
-/// choisi est rempli, les autres en contour.
-class CapteursAEchelle extends StatelessWidget {
+/// Schéma de l'angle de champ horizontal, vu de dessus et couché : le
+/// capteur à gauche, l'objectif à la distance de la focale, le faisceau
+/// vers la scène à droite. Capteur et focale sont à la même échelle, donc
+/// l'angle est exact ; au-delà d'une certaine focale, l'axe est coupé.
+class SchemaAngle extends StatelessWidget {
   final Capteur choisi;
+  final double focale;
 
-  const CapteursAEchelle({super.key, required this.choisi});
+  const SchemaAngle({super.key, required this.choisi, required this.focale});
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Capteurs à l\'échelle : ${libelleCapteur(choisi)}, '
-          '${detailCapteur(choisi)}',
+      label: 'Schéma de l\'angle de champ : ${libelleCapteur(choisi)}, '
+          '${legendeSchemaAngle(focale, choisi)}',
       child: Container(
         height: 150,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: context.spi.surface,
           borderRadius: BorderRadius.circular(10),
         ),
         child: CustomPaint(
-          painter: _EchellePainter(
+          size: Size.infinite,
+          painter: _AnglePainter(
             choisi: choisi,
-            trait: context.spi.encreTertiaire,
+            focale: focale,
             texte: context.spi.encreSecondaire,
             accent: context.spi.mauve,
           ),
@@ -36,71 +41,136 @@ class CapteursAEchelle extends StatelessWidget {
   }
 }
 
-class _EchellePainter extends CustomPainter {
+class _AnglePainter extends CustomPainter {
+  static const double _marge = 12;
+
   final Capteur choisi;
-  final Color trait;
+  final double focale;
   final Color texte;
   final Color accent;
 
-  _EchellePainter({
+  _AnglePainter({
     required this.choisi,
-    required this.trait,
+    required this.focale,
     required this.texte,
     required this.accent,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Le plein format occupe la hauteur disponible, légende comprise.
-    const double marge = 12;
-    final double echelle = (size.height - 2 * marge - 16) / 24;
-    final Offset centre = Offset(size.width / 2, marge + 12 * echelle);
+    final double haut = _marge;
+    final double bas = size.height - _marge - 16;
+    final double yAxe = (haut + bas) / 2;
+    final double xCapteur = _marge + 6;
+    final double droite = size.width - _marge;
 
-    Rect rect(Capteur c) => Rect.fromCenter(
-          center: centre,
-          width: c.largeur * echelle,
-          height: c.hauteur * echelle,
-        );
+    // Une seule échelle pour le capteur et la focale : un 100 mm tient
+    // entre le capteur et l'objectif. Au-delà, l'axe est coupé et
+    // l'objectif reste au bout de sa zone.
+    final double distanceMax = (droite - xCapteur) * 0.45;
+    final double echelle = distanceMax / 100; // px par mm
+    final double distance = focale * echelle;
+    final bool coupe = distance > distanceMax;
+    final double xObjectif = xCapteur + min(distance, distanceMax);
+    final Offset objectif = Offset(xObjectif, yAxe);
+    final double longueurScene = droite - xObjectif;
+    final double demiCapteur = choisi.largeur / 2 * echelle;
+    final double a = angleDeChamp(focale, choisi).horizontal / 2 * pi / 180;
 
-    // Du plus grand au plus petit, le choisi par-dessus.
-    for (final Capteur c in Capteur.values) {
-      if (c == choisi) continue;
-      canvas.drawRect(
-        rect(c),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = trait,
-      );
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, 0, size.width, bas + 4));
+
+    // Faisceau vers la scène, rempli.
+    final Offset sceneH = Offset(droite, yAxe - longueurScene * tan(a));
+    final Offset sceneB = Offset(droite, yAxe + longueurScene * tan(a));
+    canvas.drawPath(
+      Path()
+        ..moveTo(objectif.dx, objectif.dy)
+        ..lineTo(sceneH.dx, sceneH.dy)
+        ..lineTo(sceneB.dx, sceneB.dy)
+        ..close(),
+      Paint()..color = accent.withValues(alpha: 0.18),
+    );
+    final Paint rayon = Paint()
+      ..strokeWidth = 1.5
+      ..color = accent;
+    canvas.drawLine(objectif, sceneH, rayon);
+    canvas.drawLine(objectif, sceneB, rayon);
+
+    // Côté capteur : des bords du capteur à l'objectif (les rayons se
+    // croisent dans l'objectif). Axe coupé : un morceau à chaque bout.
+    final Offset capteurH = Offset(xCapteur, yAxe - demiCapteur);
+    final Offset capteurB = Offset(xCapteur, yAxe + demiCapteur);
+    if (!coupe) {
+      canvas.drawLine(capteurH, objectif, rayon);
+      canvas.drawLine(capteurB, objectif, rayon);
+    } else {
+      final double l = (xObjectif - xCapteur) * 0.3;
+      for (final int cote in [-1, 1]) {
+        final Offset bord = cote < 0 ? capteurH : capteurB;
+        // Depuis l'objectif vers le bord du capteur, au vrai angle.
+        canvas.drawLine(
+            objectif, objectif + Offset(-l, cote * l * tan(a)), rayon);
+        // Depuis le bord du capteur vers l'objectif, au vrai angle.
+        canvas.drawLine(bord, bord + Offset(l, -cote * l * tan(a)), rayon);
+      }
+      // Coupure : deux traits obliques en travers de l'axe.
+      final double xCoupe = (xCapteur + xObjectif) / 2;
+      final Paint traitCoupe = Paint()
+        ..strokeWidth = 1.5
+        ..color = texte;
+      for (final double dx in [-3.0, 3.0]) {
+        canvas.drawLine(Offset(xCoupe + dx - 3, yAxe + 9),
+            Offset(xCoupe + dx + 3, yAxe - 9), traitCoupe);
+      }
     }
-    final Rect r = rect(choisi);
-    canvas.drawRect(r, Paint()..color = accent.withValues(alpha: 0.28));
-    canvas.drawRect(
-      r,
+
+    // Capteur et objectif.
+    canvas.drawLine(
+      capteurH,
+      capteurB,
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = 4
         ..color = accent,
     );
+    canvas.drawOval(
+      Rect.fromCenter(center: objectif, width: 3, height: 10),
+      Paint()..color = texte,
+    );
+
+    // Arc de l'angle (sa valeur est dans la légende).
+    final double rayonArc = min(longueurScene * 0.35, (bas - haut) * 0.45);
+    canvas.drawArc(
+      Rect.fromCircle(center: objectif, radius: rayonArc),
+      -a,
+      2 * a,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = texte,
+    );
+    canvas.restore();
 
     final TextPainter legende = TextPainter(
       text: TextSpan(
-        text: '${libelleCapteur(choisi)} · ${detailCapteur(choisi)}',
+        text: legendeSchemaAngle(focale, choisi),
         style: TextStyle(color: texte, fontSize: 11),
       ),
+      textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.width - 2 * marge);
+    )..layout(maxWidth: size.width - 2 * _marge);
     legende.paint(
       canvas,
       Offset((size.width - legende.width) / 2,
-          size.height - marge - legende.height + 2),
+          size.height - _marge - legende.height + 2),
     );
   }
 
   @override
-  bool shouldRepaint(_EchellePainter old) =>
+  bool shouldRepaint(_AnglePainter old) =>
       old.choisi != choisi ||
-      old.trait != trait ||
+      old.focale != focale ||
       old.texte != texte ||
       old.accent != accent;
 }

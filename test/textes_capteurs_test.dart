@@ -7,10 +7,6 @@ const String nbsp = '\u00A0';
 void main() {
   test('capteurs', () {
     expect(libelleCapteur(Capteur.unPouce), '1 pouce');
-    expect(
-        detailCapteur(Capteur.apsC), '23,5${nbsp}×${nbsp}15,6${nbsp}mm · ×1,5');
-    expect(detailCapteur(Capteur.pleinFormat),
-        '36${nbsp}×${nbsp}24${nbsp}mm · ×1');
   });
 
   test('focales et angles', () {
@@ -50,5 +46,12 @@ void main() {
     expect(libelleLienProfondeur(Capteur.unPouce), contains('Micro 4/3'));
     expect(legendeCadrage(depasse: false), isNot(contains('dépasse')));
     expect(legendeCadrage(depasse: true), endsWith('dépasse la photo.'));
+  });
+
+  test('légende du schéma de l\'angle', () {
+    expect(legendeSchemaAngle(50, Capteur.apsC),
+        'Capteur 23,5\u00A0×\u00A015,6\u00A0mm · 50\u00A0mm · 26,4° en largeur');
+    expect(legendeSchemaAngle(50, Capteur.pleinFormat),
+        'Capteur 36\u00A0×\u00A024\u00A0mm · 50\u00A0mm · 39,6° en largeur');
   });
 }

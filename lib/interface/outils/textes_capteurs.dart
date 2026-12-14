@@ -21,11 +21,6 @@ String surCapteur(Capteur c) => switch (c) {
       _ => 'sur ${libelleCapteur(c)}',
     };
 
-/// « 23,5 × 15,6 mm · ×1,5 ».
-String detailCapteur(Capteur c) =>
-    '${_nombre(c.largeur, 1)}\u00A0×\u00A0${_nombre(c.hauteur, 1)}\u00A0mm'
-    ' · ×${_nombre(c.coefficient, 1)}';
-
 /// Focale : « 50 mm », « 2,5 mm » ; au-delà de 10 mm, arrondie au mm.
 String libelleFocaleMm(double mm) => '${_nombre(mm, mm < 10 ? 1 : 0)}\u00A0mm';
 
@@ -38,6 +33,13 @@ String? libelleEquivalente(double focale, Capteur c) => c == Capteur.pleinFormat
 /// Angle : « 46,8° », « 114° » au-delà de 100°.
 String libelleAngle(double degres) =>
     '${_nombre(degres, degres < 100 ? 1 : 0)}°';
+
+/// Sous le schéma de l'angle : « Capteur 23,5 × 15,6 mm · 50 mm ·
+/// 26,4° en largeur ».
+String legendeSchemaAngle(double focale, Capteur c) =>
+    'Capteur ${_nombre(c.largeur, 1)}\u00A0×\u00A0${_nombre(c.hauteur, 1)}\u00A0mm'
+    ' · ${libelleFocaleMm(focale)} · '
+    '${libelleAngle(angleDeChamp(focale, c).horizontal)} en largeur';
 
 /// « Un 50 mm sur APS-C cadre comme un 75 mm en plein format. »
 String phraseEquivalence(double focale, Capteur c) {
