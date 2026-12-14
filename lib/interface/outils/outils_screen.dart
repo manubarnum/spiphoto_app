@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/balance_blancs_screen.dart';
+import 'package:spiphoto_app/interface/outils/capteur_image_screen.dart';
 import 'package:spiphoto_app/interface/outils/capteurs_focales_screen.dart';
 import 'package:spiphoto_app/interface/outils/calculateur_exposition_screen.dart';
 import 'package:spiphoto_app/interface/outils/heure_doree_screen.dart';
@@ -78,6 +79,15 @@ class OutilsScreen extends StatelessWidget {
               'le réglage compense la couleur de la lumière.',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const BalanceBlancsScreen(),
+          )),
+        ),
+        _CarteOutil(
+          icone: Icons.grid_on,
+          titre: 'Du capteur à l\'image',
+          description: 'Ce que fait l\'appareil entre les photosites et la '
+              'photo\u00A0: matrice de Bayer, dématriçage, RAW et JPEG.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const CapteurImageScreen(),
           )),
         ),
         _CarteOutil(
