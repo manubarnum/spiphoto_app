@@ -51,4 +51,10 @@ void main() {
     expect(legendeCadrage(depasse: false), isNot(contains('dépasse')));
     expect(legendeCadrage(depasse: true), endsWith('dépasse la photo.'));
   });
+
+  test('légende du schéma de l\'angle', () {
+    expect(legendeAngle(50, Capteur.apsC), '50\u00A0mm · 26,4° en largeur');
+    expect(
+        legendeAngle(50, Capteur.pleinFormat), '50\u00A0mm · 39,6° en largeur');
+  });
 }

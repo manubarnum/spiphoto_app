@@ -110,7 +110,7 @@ class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
           _Resultats(focale: _focale, capteur: _capteur),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: CapteursAEchelle(choisi: _capteur),
+            child: SchemasCapteur(choisi: _capteur, focale: _focale),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

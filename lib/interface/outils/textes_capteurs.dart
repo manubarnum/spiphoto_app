@@ -39,6 +39,10 @@ String? libelleEquivalente(double focale, Capteur c) => c == Capteur.pleinFormat
 String libelleAngle(double degres) =>
     '${_nombre(degres, degres < 100 ? 1 : 0)}°';
 
+/// Sous le schéma de l'angle : « 50 mm · 26,4° en largeur ».
+String legendeAngle(double focale, Capteur c) => '${libelleFocaleMm(focale)} · '
+    '${libelleAngle(angleDeChamp(focale, c).horizontal)} en largeur';
+
 /// « Un 50 mm sur APS-C cadre comme un 75 mm en plein format. »
 String phraseEquivalence(double focale, Capteur c) {
   final String f = libelleFocaleMm(focale);
