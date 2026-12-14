@@ -49,4 +49,17 @@ void main() {
     expect(libelleTeinte(0.5), 'Magenta 5');
     expect(libelleTeinte(-0.3), 'Vert 3');
   });
+
+  test('défi', () {
+    expect(libelleManche(2), 'Manche 2 sur 5');
+    expect(libelleMireds(1.2), '1${nbsp}mired');
+    expect(libelleMireds(12.4), '12${nbsp}mireds');
+    expect(
+        resultatManche(4000, 5000),
+        'Lumière cachée 4${fine}000${nbsp}K, votre réglage '
+        '5${fine}000${nbsp}K${nbsp}: 1${fine}000${nbsp}K d\'écart '
+        '(50${nbsp}mireds).');
+    expect(resultatManche(4000, 4000), endsWith('dans le mille${nbsp}!'));
+    expect(libelleScore(14.3), 'Écart moyen${nbsp}: 14${nbsp}mireds');
+  });
 }

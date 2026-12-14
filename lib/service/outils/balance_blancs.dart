@@ -160,3 +160,50 @@ double kelvinDepuisCurseur(double position) {
       .toDouble()
       .clamp(kelvinMin, kelvinMax);
 }
+
+// ── Mode Défi ───────────────────────────────────────────────────────────
+
+/// Manches d'une partie.
+const int manchesDefi = 5;
+
+/// Réglage de l'appareil au début de chaque manche.
+const double departDefi = 5500;
+
+/// Plage des lumières cachées : de l'ampoule chaude au ciel couvert.
+const double defiMinK = 2500;
+const double defiMaxK = 8000;
+
+/// Écart minimal, en mireds, entre la lumière cachée et [departDefi] :
+/// sans dominante visible au départ, la manche n'aurait pas d'intérêt.
+const double ecartMinDefi = 25;
+
+/// Lumière cachée d'une manche, tirée uniformément en mireds (chaque
+/// teinte a ses chances), arrondie à 50 K, assez loin du départ.
+double lumiereCachee(Random hasard) {
+  while (true) {
+    final double m = mireds(defiMaxK) +
+        hasard.nextDouble() * (mireds(defiMinK) - mireds(defiMaxK));
+    final double k = (kelvinsDepuisMireds(m) / 50).round() * 50.0;
+    if (ecartMireds(k, departDefi).abs() >= ecartMinDefi) return k;
+  }
+}
+
+/// Écart d'une manche, en mireds (toujours positif).
+double ecartManche(double sceneK, double reglageK) =>
+    ecartMireds(sceneK, reglageK).abs();
+
+/// Score d'une partie : écart moyen des manches, en mireds (plus bas =
+/// meilleur).
+double scoreDefi(List<double> ecarts) =>
+    ecarts.isEmpty ? 0 : ecarts.reduce((a, b) => a + b) / ecarts.length;
+
+/// Niveau d'un score.
+enum NiveauDefi { excellent, tresBien, bien, aTravailler }
+
+NiveauDefi niveauDefi(double score) => score < 5
+    ? NiveauDefi.excellent
+    : score < 10
+        ? NiveauDefi.tresBien
+        : score < 20
+            ? NiveauDefi.bien
+            : NiveauDefi.aTravailler;

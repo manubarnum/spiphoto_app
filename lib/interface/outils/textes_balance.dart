@@ -85,3 +85,41 @@ String libelleTeinte(double teinte) {
   if (n == 0) return 'Neutre';
   return teinte > 0 ? 'Magenta $n' : 'Vert $n';
 }
+
+// ── Mode Défi ───────────────────────────────────────────────────────────
+
+/// « Manche 2 sur 5 ».
+String libelleManche(int numero) => 'Manche $numero sur $manchesDefi';
+
+/// « 12 mireds », « 1 mired ».
+String libelleMireds(double m) {
+  final int n = m.round();
+  return '$n\u00A0mired${n > 1 ? 's' : ''}';
+}
+
+/// Résultat d'une manche : « Lumière cachée 4 200 K, votre réglage
+/// 4 600 K : 400 K d'écart (21 mireds). »
+String resultatManche(double sceneK, double reglageK) {
+  final double ecartK = (reglageK - sceneK).abs();
+  final String debut = 'Lumière cachée ${libelleKelvin(sceneK)}, votre '
+      'réglage ${libelleKelvin(reglageK)}';
+  if (ecartK == 0) return '$debut\u00A0: dans le mille\u00A0!';
+  return '$debut\u00A0: ${libelleKelvin(ecartK)} d\'écart '
+      '(${libelleMireds(ecartManche(sceneK, reglageK))}).';
+}
+
+String nomNiveau(NiveauDefi n) => switch (n) {
+      NiveauDefi.excellent => 'Œil de lynx\u00A0!',
+      NiveauDefi.tresBien => 'Très bien',
+      NiveauDefi.bien => 'Bien',
+      NiveauDefi.aTravailler => 'À travailler',
+    };
+
+/// « Écart moyen : 14 mireds ».
+String libelleScore(double score) => 'Écart moyen\u00A0: ${libelleMireds(score)}';
+
+/// Pourquoi le score est en mireds.
+const String explicationMireds = 'Le mired (un million divisé par les '
+    'kelvins) mesure l\'écart comme l\'œil le voit\u00A0: 300\u00A0K '
+    'd\'écart se voient bien plus vers 3\u202F000\u00A0K que vers '
+    '7\u202F000\u00A0K.';

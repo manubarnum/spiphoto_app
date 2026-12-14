@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spiphoto_app/service/outils/balance_blancs.dart';
 
@@ -78,5 +80,32 @@ void main() {
     expect(kelvinDepuisCurseur(curseurDepuisKelvin(5500)), 5500);
     // Le milieu du curseur est bien plus près du chaud que du froid.
     expect(kelvinDepuisCurseur(0.5), lessThan(4000));
+  });
+
+  test('défi : lumières cachées dans la plage, loin du départ', () {
+    final Random hasard = Random(42);
+    final Set<double> vues = {};
+    for (int i = 0; i < 500; i++) {
+      final double k = lumiereCachee(hasard);
+      expect(k, inInclusiveRange(defiMinK, defiMaxK));
+      expect(k % 50, 0);
+      expect(
+          ecartMireds(k, departDefi).abs(), greaterThanOrEqualTo(ecartMinDefi));
+      vues.add(k);
+    }
+    // Des lumières chaudes comme froides.
+    expect(vues.any((k) => k < 3500), isTrue);
+    expect(vues.any((k) => k > 6500), isTrue);
+  });
+
+  test('défi : écart et score', () {
+    expect(ecartManche(5000, 4000), 50);
+    expect(ecartManche(4000, 5000), 50);
+    expect(scoreDefi([10, 20, 0, 5, 15]), 10);
+    expect(scoreDefi([]), 0);
+    expect(niveauDefi(3), NiveauDefi.excellent);
+    expect(niveauDefi(7), NiveauDefi.tresBien);
+    expect(niveauDefi(15), NiveauDefi.bien);
+    expect(niveauDefi(40), NiveauDefi.aTravailler);
   });
 }

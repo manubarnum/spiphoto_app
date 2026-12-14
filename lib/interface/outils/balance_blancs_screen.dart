@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/textes_balance.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/balance_blancs.dart';
+import 'package:spiphoto_app/service/outils/preferences_balance.dart';
 
 /// Photos de référence, bien équilibrées, avec des zones neutres.
 enum PhotoBalance {
@@ -35,7 +38,15 @@ class BalanceBlancsScreen extends StatefulWidget {
   State<BalanceBlancsScreen> createState() => _BalanceBlancsScreenState();
 }
 
+enum _Mode { decouverte, defi }
+
 class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
+  _Mode _mode = _Mode.decouverte;
+
+  /// Appui long sur la photo : la photo sans dominante.
+  bool _avant = false;
+
+  // ── Découverte ──
   PhotoBalance _photo = PhotoBalance.bles;
 
   Lumiere _scene = Lumiere.soleil;
@@ -45,14 +56,33 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
   double _reglageK = Lumiere.soleil.kelvin;
   double _teinte = 0;
 
-  /// Appui long sur la photo : la photo sans dominante.
-  bool _avant = false;
-
   /// Teinte dépliée à la main ; elle l'est d'office quand elle sert
   /// (scène au néon) ou qu'elle n'est pas neutre.
   bool _teinteOuverte = false;
 
   bool get _teinteUtile => _scene.teinte != 0 || _teinte != 0;
+
+  // ── Défi ──
+  final Random _hasard = Random();
+  int _manche = 1;
+  late double _sceneDefi = lumiereCachee(_hasard);
+  double _reglageDefi = departDefi;
+
+  /// Écarts des manches validées, en mireds.
+  final List<double> _ecarts = [];
+  bool get _valide => _ecarts.length == _manche;
+  bool get _fini => _ecarts.length == manchesDefi;
+  bool _record = false;
+
+  /// Les photos alternent d'une manche à l'autre.
+  PhotoBalance get _photoDefi =>
+      PhotoBalance.values[(_manche - 1) % PhotoBalance.values.length];
+
+  @override
+  void initState() {
+    super.initState();
+    PreferencesBalance.instance.charger();
+  }
 
   void _choisirPrereglage(Lumiere l) => setState(() {
         _prereglage = l;
@@ -68,159 +98,350 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
   void _changerTeinte(double teinte) =>
       setState(() => _teinte = (teinte * 10).round().clamp(-10, 10) / 10);
 
-  void _reinitialiser() => setState(() {
-        _scene = Lumiere.soleil;
-        _prereglage = Lumiere.soleil;
-        _reglageK = Lumiere.soleil.kelvin;
-        _teinte = 0;
-        _teinteOuverte = false;
+  void _changerKelvinDefi(double kelvin) =>
+      setState(() => _reglageDefi = kelvin.clamp(kelvinMin, kelvinMax));
+
+  Future<void> _valider() async {
+    setState(() => _ecarts.add(ecartManche(_sceneDefi, _reglageDefi)));
+    if (!_fini) return;
+    final bool record =
+        await PreferencesBalance.instance.proposerScore(scoreDefi(_ecarts));
+    if (mounted) setState(() => _record = record);
+  }
+
+  void _mancheSuivante() => setState(() {
+        _manche++;
+        _sceneDefi = lumiereCachee(_hasard);
+        _reglageDefi = departDefi;
       });
+
+  void _nouvellePartie() => setState(() {
+        _manche = 1;
+        _ecarts.clear();
+        _record = false;
+        _sceneDefi = lumiereCachee(_hasard);
+        _reglageDefi = departDefi;
+      });
+
+  void _reinitialiser() {
+    if (_mode == _Mode.defi) return _nouvellePartie();
+    setState(() {
+      _scene = Lumiere.soleil;
+      _prereglage = Lumiere.soleil;
+      _reglageK = Lumiere.soleil.kelvin;
+      _teinte = 0;
+      _teinteOuverte = false;
+    });
+  }
+
+  /// Photo [photo] vue à travers les multiplicateurs [m] ; appui long :
+  /// sans dominante.
+  Widget _photoFiltree(PhotoBalance photo, Rvb m) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: GestureDetector(
+        onLongPressStart: (_) => setState(() => _avant = true),
+        onLongPressEnd: (_) => setState(() => _avant = false),
+        onLongPressCancel: () => setState(() => _avant = false),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: AspectRatio(
+            aspectRatio: 3 / 2,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColorFiltered(
+                  colorFilter: ColorFilter.matrix(
+                      matriceCouleur(_avant ? Rvb.neutre : m)),
+                  child: Image.asset(
+                    photo.asset,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  ),
+                ),
+                if (_avant)
+                  const Positioned(
+                    left: 8,
+                    top: 8,
+                    child: _Badge('Sans dominante'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _aidePhoto(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+        child: Text(
+          'Appui long sur la photo\u00A0: la photo sans dominante.',
+          style: TextStyle(color: context.spi.encreTertiaire, fontSize: 11),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final bool defi = _mode == _Mode.defi;
+    return Scaffold(
+      backgroundColor: context.spi.fond,
+      appBar: barreOutil(
+        context,
+        titre: 'Balance des blancs',
+        aideReinitialiser: defi ? 'Nouvelle partie' : 'Revenir au plein soleil',
+        onReinitialiser: _reinitialiser,
+      ),
+      body: DispositionOutil(
+        apercu: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SegmentedButton<_Mode>(
+              segments: const [
+                ButtonSegment(
+                  value: _Mode.decouverte,
+                  label: Text('Découverte'),
+                  icon: Icon(Icons.tune_outlined),
+                ),
+                ButtonSegment(
+                  value: _Mode.defi,
+                  label: Text('Défi'),
+                  icon: Icon(Icons.emoji_events_outlined),
+                ),
+              ],
+              selected: {_mode},
+              showSelectedIcon: false,
+              onSelectionChanged: (choix) =>
+                  setState(() => _mode = choix.first),
+            ),
+          ),
+          if (defi) ..._apercuDefi(context) else ..._apercuDecouverte(context),
+        ],
+        reglages: defi ? _reglagesDefi() : _reglagesDecouverte(),
+      ),
+    );
+  }
+
+  List<Widget> _apercuDecouverte(BuildContext context) {
     final Rvb m = coefficients(
       _scene.kelvin,
       _reglageK,
       teinteScene: _scene.teinte,
       teinteReglage: _teinte,
     );
+    return [
+      _Puces<PhotoBalance>(
+        valeurs: PhotoBalance.values,
+        choisie: _photo,
+        libelle: (p) => p.nom,
+        onChoix: (p) => setState(() => _photo = p),
+      ),
+      _photoFiltree(_photo, m),
+      _aidePhoto(context),
+      _Message(
+        sceneK: _scene.kelvin,
+        reglageK: _reglageK,
+        teinteScene: _scene.teinte,
+        teinteReglage: _teinte,
+      ),
+    ];
+  }
 
-    return Scaffold(
-      backgroundColor: context.spi.fond,
-      appBar: barreOutil(
-        context,
-        titre: 'Balance des blancs',
-        aideReinitialiser: 'Revenir au plein soleil',
-        onReinitialiser: _reinitialiser,
-      ),
-      body: DispositionOutil(
-        apercu: [
-          _Puces<PhotoBalance>(
-            valeurs: PhotoBalance.values,
-            choisie: _photo,
-            libelle: (p) => p.nom,
-            onChoix: (p) => setState(() => _photo = p),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: GestureDetector(
-              onLongPressStart: (_) => setState(() => _avant = true),
-              onLongPressEnd: (_) => setState(() => _avant = false),
-              onLongPressCancel: () => setState(() => _avant = false),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: AspectRatio(
-                  aspectRatio: 3 / 2,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColorFiltered(
-                        colorFilter: ColorFilter.matrix(
-                            matriceCouleur(_avant ? Rvb.neutre : m)),
-                        child: Image.asset(
-                          _photo.asset,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                        ),
-                      ),
-                      if (_avant)
-                        const Positioned(
-                          left: 8,
-                          top: 8,
-                          child: _Badge('Sans dominante'),
-                        ),
-                    ],
-                  ),
-                ),
+  List<Widget> _reglagesDecouverte() => [
+        const _Titre('Lumière de la scène'),
+        _Puces<Lumiere>(
+          valeurs: Lumiere.values,
+          choisie: _scene,
+          libelle: nomLumiere,
+          icone: iconeLumiere,
+          onChoix: (l) => setState(() => _scene = l),
+        ),
+        const _Titre('Réglage de l\'appareil'),
+        _Puces<Lumiere>(
+          valeurs: Lumiere.values,
+          choisie: _prereglage,
+          libelle: nomLumiere,
+          icone: iconeLumiere,
+          onChoix: _choisirPrereglage,
+        ),
+        const SizedBox(height: 4),
+        _CarteTemperature(
+          kelvin: _reglageK,
+          detail: _prereglage == null
+              ? 'Réglage libre'
+              : 'Préréglage ${nomLumiere(_prereglage!).toLowerCase()}',
+          onKelvin: _changerKelvin,
+        ),
+        if (!_teinteUtile)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: TextButton.icon(
+                onPressed: () =>
+                    setState(() => _teinteOuverte = !_teinteOuverte),
+                icon: Icon(
+                    _teinteOuverte ? Icons.expand_less : Icons.expand_more),
+                label: const Text('Teinte (néons)'),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-            child: Text(
-              'Appui long sur la photo : la photo sans dominante.',
-              style: TextStyle(
-                color: context.spi.encreTertiaire,
-                fontSize: 11,
-              ),
-            ),
-          ),
-          _Message(
-            sceneK: _scene.kelvin,
-            reglageK: _reglageK,
-            teinteScene: _scene.teinte,
-            teinteReglage: _teinte,
-          ),
-        ],
-        reglages: [
-          const _Titre('Lumière de la scène'),
-          _Puces<Lumiere>(
-            valeurs: Lumiere.values,
-            choisie: _scene,
-            libelle: nomLumiere,
-            icone: iconeLumiere,
-            onChoix: (l) => setState(() => _scene = l),
-          ),
-          const _Titre('Réglage de l\'appareil'),
-          _Puces<Lumiere>(
-            valeurs: Lumiere.values,
-            choisie: _prereglage,
-            libelle: nomLumiere,
-            icone: iconeLumiere,
-            onChoix: _choisirPrereglage,
-          ),
-          const SizedBox(height: 4),
+        if (_teinteOuverte || _teinteUtile)
           CarteReglage(
-            nom: 'Température',
-            valeur: libelleKelvin(_reglageK),
-            detail: _prereglage == null
-                ? 'Réglage libre'
-                : 'Préréglage ${nomLumiere(_prereglage!).toLowerCase()}',
-            curseur: curseurDepuisKelvin(_reglageK),
-            max: 1,
-            etiquetteCurseur: libelleKelvin(_reglageK),
-            aideMoins: 'Température plus basse',
-            aidePlus: 'Température plus haute',
-            onMoins: _reglageK > kelvinMin
-                ? () => _changerKelvin(((_reglageK - 1) / 100).floor() * 100.0)
-                : null,
-            onPlus: _reglageK < kelvinMax
-                ? () => _changerKelvin(((_reglageK + 1) / 100).ceil() * 100.0)
-                : null,
-            onCurseur: (p) => _changerKelvin(kelvinDepuisCurseur(p)),
+            nom: 'Teinte',
+            valeur: libelleTeinte(_teinte),
+            detail: 'Vert ↔ magenta (néons)',
+            curseur: _teinte + 1,
+            max: 2,
+            divisions: 20,
+            etiquetteCurseur: libelleTeinte(_teinte),
+            aideMoins: 'Vers le vert',
+            aidePlus: 'Vers le magenta',
+            onMoins: _teinte > -1 ? () => _changerTeinte(_teinte - 0.1) : null,
+            onPlus: _teinte < 1 ? () => _changerTeinte(_teinte + 0.1) : null,
+            onCurseur: (v) => _changerTeinte(v - 1),
           ),
-          if (!_teinteUtile)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: TextButton.icon(
-                  onPressed: () =>
-                      setState(() => _teinteOuverte = !_teinteOuverte),
-                  icon: Icon(
-                      _teinteOuverte ? Icons.expand_less : Icons.expand_more),
-                  label: const Text('Teinte (néons)'),
-                ),
-              ),
-            ),
-          if (_teinteOuverte || _teinteUtile)
-            CarteReglage(
-              nom: 'Teinte',
-              valeur: libelleTeinte(_teinte),
-              detail: 'Vert ↔ magenta (néons)',
-              curseur: _teinte + 1,
-              max: 2,
-              divisions: 20,
-              etiquetteCurseur: libelleTeinte(_teinte),
-              aideMoins: 'Vers le vert',
-              aidePlus: 'Vers le magenta',
-              onMoins:
-                  _teinte > -1 ? () => _changerTeinte(_teinte - 0.1) : null,
-              onPlus: _teinte < 1 ? () => _changerTeinte(_teinte + 0.1) : null,
-              onCurseur: (v) => _changerTeinte(v - 1),
-            ),
-        ],
+      ];
+
+  List<Widget> _apercuDefi(BuildContext context) {
+    final TextStyle principal = TextStyle(
+      color: context.spi.encre,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      height: 1.35,
+    );
+    final TextStyle secondaire = TextStyle(
+      color: context.spi.encreSecondaire,
+      fontSize: 12,
+      height: 1.4,
+    );
+    final double? meilleur = PreferencesBalance.instance.meilleurScore.value;
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+        child: Text(
+          libelleManche(_manche).toUpperCase(),
+          style: TextStyle(
+            color: context.spi.accent,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2.0,
+          ),
+        ),
       ),
+      _photoFiltree(_photoDefi, coefficients(_sceneDefi, _reglageDefi)),
+      _aidePhoto(context),
+      Card(
+        margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!_valide) ...[
+                Text(
+                  'Une lumière inconnue éclaire la scène. Réglez la '
+                  'température pour que les blancs redeviennent blancs, '
+                  'puis validez.',
+                  style: principal,
+                ),
+              ] else ...[
+                Text(resultatManche(_sceneDefi, _reglageDefi),
+                    style: principal),
+                if (_fini) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    '${libelleScore(scoreDefi(_ecarts))} · '
+                    '${nomNiveau(niveauDefi(scoreDefi(_ecarts)))}',
+                    style: principal.copyWith(fontSize: 16),
+                  ),
+                  if (meilleur != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        _record
+                            ? 'Nouveau record\u00A0!'
+                            : 'Record\u00A0: ${libelleMireds(meilleur)}',
+                        style: secondaire,
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(explicationMireds, style: secondaire),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: !_valide
+                    ? FilledButton.icon(
+                        onPressed: _valider,
+                        icon: const Icon(Icons.check),
+                        label: const Text('Valider'),
+                      )
+                    : _fini
+                        ? FilledButton.icon(
+                            onPressed: _nouvellePartie,
+                            icon: const Icon(Icons.replay),
+                            label: const Text('Rejouer'),
+                          )
+                        : FilledButton.icon(
+                            onPressed: _mancheSuivante,
+                            icon: const Icon(Icons.arrow_forward),
+                            label: const Text('Manche suivante'),
+                          ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _reglagesDefi() => [
+        const _Titre('Réglage de l\'appareil'),
+        _CarteTemperature(
+          kelvin: _reglageDefi,
+          actif: !_valide,
+          onKelvin: _changerKelvinDefi,
+        ),
+      ];
+}
+
+/// Température de l'appareil : boutons par 100 K, curseur en mireds.
+class _CarteTemperature extends StatelessWidget {
+  final double kelvin;
+  final String? detail;
+  final bool actif;
+  final ValueChanged<double> onKelvin;
+
+  const _CarteTemperature({
+    required this.kelvin,
+    this.detail,
+    this.actif = true,
+    required this.onKelvin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CarteReglage(
+      nom: 'Température',
+      valeur: libelleKelvin(kelvin),
+      detail: detail,
+      actif: actif,
+      curseur: curseurDepuisKelvin(kelvin),
+      max: 1,
+      etiquetteCurseur: libelleKelvin(kelvin),
+      aideMoins: 'Température plus basse',
+      aidePlus: 'Température plus haute',
+      onMoins: kelvin > kelvinMin
+          ? () => onKelvin(((kelvin - 1) / 100).floor() * 100.0)
+          : null,
+      onPlus: kelvin < kelvinMax
+          ? () => onKelvin(((kelvin + 1) / 100).ceil() * 100.0)
+          : null,
+      onCurseur: (p) => onKelvin(kelvinDepuisCurseur(p)),
     );
   }
 }
