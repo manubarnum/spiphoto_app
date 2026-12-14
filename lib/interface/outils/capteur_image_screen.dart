@@ -14,13 +14,17 @@ import 'package:spiphoto_app/service/outils/raw.dart';
 
 /// Extraits de 256 px, affichés agrandis.
 enum ExtraitRaw {
-  bois('Bois', 'assets/outils/raw_bois.png'),
-  vache('Vache', 'assets/outils/raw_vache.png');
+  bois('Bois', 'assets/outils/raw_bois.png', (216, 88)),
+  vache('Vache', 'assets/outils/raw_vache.png', (120, 184));
 
   final String nom;
   final String asset;
 
-  const ExtraitRaw(this.nom, this.asset);
+  /// Centre (en pixels de l'extrait) de la zone où le dématriçage se
+  /// trompe le plus, mesurée sur l'extrait.
+  final (double, double) zoneDetails;
+
+  const ExtraitRaw(this.nom, this.asset, this.zoneDetails);
 }
 
 /// Pixels RVBA → image affichable.
@@ -52,6 +56,10 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
 
   /// Page 2 : filtres colorés visibles, sinon valeurs brutes en gris.
   bool _filtres = false;
+
+  /// Page 3 : méthode de dématriçage ; appui long = scène d'origine.
+  MethodeDematricage _methode = MethodeDematricage.bilineaire;
+  bool _avant = false;
 
   ui.Image? _image;
   final Map<int, ui.Image> _degrades = {};
@@ -100,6 +108,12 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
     final ImageLineaire vue = switch (_etape) {
       EtapeRaw.photosites => photositesGris(scene, _il),
       EtapeRaw.bayer => mosaiqueVisible(capter(scene), enGris: !_filtres),
+      EtapeRaw.dematricage when _avant => scene,
+      EtapeRaw.dematricage => switch (_methode) {
+          MethodeDematricage.mosaique => mosaiqueVisible(capter(scene)),
+          MethodeDematricage.voisin => dematricerVoisin(capter(scene)),
+          MethodeDematricage.bilineaire => dematricerBilineaire(capter(scene)),
+        },
     };
     final ui.Image im = await imageDepuis(vue);
     if (!mounted || n != _calcul) return im.dispose();
@@ -120,25 +134,41 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       _scene = null;
     });
     _chargerExtrait(e);
+    _zoomer();
   }
 
   void _allerA(EtapeRaw e) {
     _changer(() => _etape = e);
-    // La mosaïque ne se voit qu'agrandie : la page 2 s'ouvre zoomée au
-    // centre.
-    _zoom.value = e == EtapeRaw.bayer && _cote > 0
-        ? (Matrix4.identity()
-          ..translateByDouble(-1.5 * _cote, -1.5 * _cote, 0, 1)
-          ..scaleByDouble(4, 4, 1, 1))
-        : Matrix4.identity();
+    _zoomer();
+  }
+
+  /// Zoom d'ouverture de chaque page : la mosaïque ne se voit qu'agrandie
+  /// (page 2, au centre) ; le dématriçage, sur sa zone la plus parlante.
+  void _zoomer() {
+    final (double, double)? centre = switch (_etape) {
+      EtapeRaw.photosites => null,
+      EtapeRaw.bayer => (128, 128),
+      EtapeRaw.dematricage => _extrait.zoneDetails,
+    };
+    if (centre == null || _cote <= 0) {
+      _zoom.value = Matrix4.identity();
+      return;
+    }
+    const double echelle = 4;
+    double decalage(double c) => (_cote / 2 - echelle * c * _cote / 256)
+        .clamp(-(echelle - 1) * _cote, 0.0);
+    _zoom.value = Matrix4.identity()
+      ..translateByDouble(decalage(centre.$1), decalage(centre.$2), 0, 1)
+      ..scaleByDouble(echelle, echelle, 1, 1);
   }
 
   void _reinitialiser() {
-    _zoom.value = Matrix4.identity();
     _changer(() {
       _tiers = 0;
       _filtres = false;
+      _methode = MethodeDematricage.bilineaire;
     });
+    _zoomer();
   }
 
   @override
@@ -172,7 +202,13 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
             child: LayoutBuilder(builder: (context, c) {
               _cote = c.maxWidth;
-              return _VuePixels(image: _image, zoom: _zoom);
+              return _VuePixels(
+                image: _image,
+                zoom: _zoom,
+                onAvant: _etape == EtapeRaw.dematricage
+                    ? (v) => _changer(() => _avant = v)
+                    : null,
+              );
             }),
           ),
           Padding(
@@ -181,7 +217,9 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
               _etape == EtapeRaw.photosites && _scene != null
                   ? '${libelleSaturation(partSatureeGris(_scene!, _il))} '
                       '(en rouge). $aideZoom'
-                  : aideZoom,
+                  : _etape == EtapeRaw.dematricage
+                      ? '${legendeMethode(_methode)} $aideAvantApres'
+                      : aideZoom,
               style: TextStyle(
                 color: context.spi.encreTertiaire,
                 fontSize: 11,
@@ -207,6 +245,7 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
           ...switch (_etape) {
             EtapeRaw.photosites => _reglagesPhotosites(context),
             EtapeRaw.bayer => _reglagesBayer(context),
+            EtapeRaw.dematricage => _reglagesDematricage(context),
           },
         ],
       ),
@@ -308,6 +347,22 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
         ),
       ];
 
+  List<Widget> _reglagesDematricage(BuildContext context) => [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<MethodeDematricage>(
+            segments: [
+              for (final MethodeDematricage m in MethodeDematricage.values)
+                ButtonSegment(value: m, label: Text(nomMethode(m))),
+            ],
+            selected: {_methode},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => _changer(() => _methode = v.first),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ];
+
   List<Widget> _reglagesBayer(BuildContext context) => [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -344,7 +399,10 @@ class _VuePixels extends StatelessWidget {
   final ui.Image? image;
   final TransformationController zoom;
 
-  const _VuePixels({required this.image, required this.zoom});
+  /// Appui long (vrai) puis relâché (faux), si non null.
+  final ValueChanged<bool>? onAvant;
+
+  const _VuePixels({required this.image, required this.zoom, this.onAvant});
 
   @override
   Widget build(BuildContext context) {
@@ -356,13 +414,21 @@ class _VuePixels extends StatelessWidget {
           color: context.spi.surfaceAlt,
           child: image == null
               ? const Center(child: CircularProgressIndicator())
-              : InteractiveViewer(
-                  transformationController: zoom,
-                  maxScale: 16,
-                  child: RawImage(
-                    image: image,
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.none,
+              : GestureDetector(
+                  onLongPressStart:
+                      onAvant == null ? null : (_) => onAvant!(true),
+                  onLongPressEnd:
+                      onAvant == null ? null : (_) => onAvant!(false),
+                  onLongPressCancel:
+                      onAvant == null ? null : () => onAvant!(false),
+                  child: InteractiveViewer(
+                    transformationController: zoom,
+                    maxScale: 16,
+                    child: RawImage(
+                      image: image,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.none,
+                    ),
                   ),
                 ),
         ),

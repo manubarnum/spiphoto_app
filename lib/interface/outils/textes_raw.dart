@@ -4,11 +4,12 @@
 import 'package:spiphoto_app/service/outils/raw.dart';
 
 /// Étapes du parcours, dans l'ordre.
-enum EtapeRaw { photosites, bayer }
+enum EtapeRaw { photosites, bayer, dematricage }
 
 String titreEtape(EtapeRaw e) => switch (e) {
       EtapeRaw.photosites => 'Les photosites',
       EtapeRaw.bayer => 'La matrice de Bayer',
+      EtapeRaw.dematricage => 'Le dématriçage',
     };
 
 String explicationEtape(EtapeRaw e) => switch (e) {
@@ -21,6 +22,13 @@ String explicationEtape(EtapeRaw e) => switch (e) {
           'matrice de Bayer. Chaque photosite ne mesure donc qu\'une seule '
           'couleur. Le vert compte double, comme pour l\'œil, plus sensible '
           'au vert.',
+      EtapeRaw.dematricage => 'Pour obtenir une couleur complète à chaque '
+          'pixel, l\'appareil devine les deux couleurs qui manquent à partir '
+          'des photosites voisins\u00A0: c\'est le dématriçage. Sur les '
+          'détails fins, la devinette se trompe\u00A0: des fausses couleurs '
+          'et du moiré apparaissent. Les appareils emploient des méthodes '
+          'plus fines, et souvent un filtre qui adoucit l\'image avant le '
+          'capteur.',
     };
 
 /// « 16 384 », « 256 ».
@@ -47,6 +55,29 @@ const String legendeNiveaux = 'Les ombres (le 1/64 le plus sombre de la '
     'plage) éclaircies pour l\'écran\u00A0: avec peu de niveaux, le '
     'dégradé se casse en marches.';
 
-const String repartitionBayer = '50\u00A0% vert · 25\u00A0% rouge · 25\u00A0% bleu';
+const String repartitionBayer =
+    '50\u00A0% vert · 25\u00A0% rouge · 25\u00A0% bleu';
 
 const String aideZoom = 'Pincez la photo pour voir les pixels.';
+
+/// Méthodes de la page Dématriçage.
+enum MethodeDematricage { mosaique, voisin, bilineaire }
+
+String nomMethode(MethodeDematricage m) => switch (m) {
+      MethodeDematricage.mosaique => 'Mosaïque',
+      MethodeDematricage.voisin => 'Plus proche voisin',
+      MethodeDematricage.bilineaire => 'Bilinéaire',
+    };
+
+String legendeMethode(MethodeDematricage m) => switch (m) {
+      MethodeDematricage.mosaique =>
+        'Les valeurs du capteur\u00A0: une seule couleur par pixel.',
+      MethodeDematricage.voisin => 'Chaque bloc de 4 photosites donne une '
+          'seule couleur\u00A0: l\'image perd la moitié de sa définition.',
+      MethodeDematricage.bilineaire => 'Chaque couleur manquante est la '
+          'moyenne des voisins\u00A0: l\'image est plus douce, mais des '
+          'couleurs qui n\'existent pas bordent les détails fins.',
+    };
+
+const String aideAvantApres = 'Appui long sur la photo\u00A0: la scène '
+    'd\'origine.';

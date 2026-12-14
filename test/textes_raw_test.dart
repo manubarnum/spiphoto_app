@@ -24,4 +24,11 @@ void main() {
       expect(explicationEtape(e), isNotEmpty);
     }
   });
+
+  test('dématriçage', () {
+    expect(nomMethode(MethodeDematricage.voisin), 'Plus proche voisin');
+    for (final MethodeDematricage m in MethodeDematricage.values) {
+      expect(legendeMethode(m), endsWith('.'));
+    }
+  });
 }
