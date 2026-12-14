@@ -12,6 +12,7 @@
 // sur des valeurs sRGB) les élève à la puissance 1/2,2.
 
 import 'dart:math';
+import 'dart:typed_data';
 
 /// Plage des réglages, en kelvins.
 const double kelvinMin = 1900;
@@ -207,3 +208,95 @@ NiveauDefi niveauDefi(double score) => score < 5
         : score < 20
             ? NiveauDefi.bien
             : NiveauDefi.aTravailler;
+
+// ── Mode Pipette ────────────────────────────────────────────────────────
+
+/// Pixels d'une photo décodée, RVBA 8 bits ligne par ligne.
+class PixelsPhoto {
+  final Uint8List rgba;
+  final int largeur;
+  final int hauteur;
+
+  const PixelsPhoto(this.rgba, this.largeur, this.hauteur);
+}
+
+/// Valeur sRGB 8 bits → lumière linéaire (0 à 1).
+double lineaire(int v) {
+  final double c = v / 255;
+  return c <= 0.04045
+      ? c / 12.92
+      : pow((c + 0.055) / 1.055, 2.4).toDouble();
+}
+
+/// Moyenne, en lumière linéaire, du carré de (2 × [rayon] + 1) pixels de
+/// côté centré sur ([x], [y]) (5 × 5 par défaut), rogné aux bords.
+Rvb moyenneLineaire(PixelsPhoto p, int x, int y, {int rayon = 2}) {
+  double r = 0, v = 0, b = 0;
+  int n = 0;
+  for (int j = max(0, y - rayon); j <= min(p.hauteur - 1, y + rayon); j++) {
+    for (int i = max(0, x - rayon); i <= min(p.largeur - 1, x + rayon); i++) {
+      final int k = (j * p.largeur + i) * 4;
+      r += lineaire(p.rgba[k]);
+      v += lineaire(p.rgba[k + 1]);
+      b += lineaire(p.rgba[k + 2]);
+      n++;
+    }
+  }
+  return n == 0 ? Rvb.neutre : Rvb(r / n, v / n, b / n);
+}
+
+/// Vrai si l'un des canaux du carré mesuré est saturé (zone brûlée : sa
+/// couleur n'est plus fiable).
+bool zoneBrulee(PixelsPhoto p, int x, int y, {int rayon = 2}) {
+  for (int j = max(0, y - rayon); j <= min(p.hauteur - 1, y + rayon); j++) {
+    for (int i = max(0, x - rayon); i <= min(p.largeur - 1, x + rayon); i++) {
+      final int k = (j * p.largeur + i) * 4;
+      if (p.rgba[k] >= 250 || p.rgba[k + 1] >= 250 || p.rgba[k + 2] >= 250) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/// Luminance en dessous de laquelle une zone est trop sombre pour mesurer
+/// sa couleur.
+const double luminanceMinPipette = 0.01;
+
+/// Multiplicateurs qui rendent [gris] neutre, à luminance 1 : le principe
+/// de la balance personnalisée sur une charte grise.
+Rvb neutralisation(Rvb gris) {
+  final Rvb m = Rvb(1 / gris.r, 1 / gris.v, 1 / gris.b);
+  return m * (1 / m.luminance);
+}
+
+/// Réglage supposé de l'appareil pour estimer la lumière : soleil.
+const double reglageReferenceK = 5500;
+
+/// Écart (logarithmique) au-delà duquel la zone est trop colorée pour être
+/// un gris sous une lumière naturelle.
+const double ecartMaxPipette = 0.15;
+
+/// Température de la lumière qui donnerait cette couleur à un gris photographié
+/// avec l'appareil réglé sur [reglageReferenceK], et l'écart (logarithmique)
+/// de la couleur mesurée à cette lumière : au-delà de [ecartMaxPipette], la
+/// zone touchée n'était sans doute pas grise.
+({double kelvin, double ecart}) temperatureEstimee(Rvb gris) {
+  final Rvb ref = couleurDeLumiere(reglageReferenceK);
+  final double rv = log(gris.r / gris.v);
+  final double bv = log(gris.b / gris.v);
+  double meilleurK = reglageReferenceK;
+  double meilleur = double.infinity;
+  // Pas de 1 mired sur toute la plage.
+  for (double m = mireds(kelvinMax); m <= mireds(kelvinMin); m += 1) {
+    final double k = kelvinsDepuisMireds(m);
+    final Rvb c = couleurDeLumiere(k) / ref;
+    final double d =
+        pow(log(c.r / c.v) - rv, 2) + pow(log(c.b / c.v) - bv, 2).toDouble();
+    if (d < meilleur) {
+      meilleur = d;
+      meilleurK = k;
+    }
+  }
+  return (kelvin: (meilleurK / 50).round() * 50.0, ecart: sqrt(meilleur));
+}

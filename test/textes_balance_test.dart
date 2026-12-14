@@ -62,4 +62,11 @@ void main() {
     expect(resultatManche(4000, 4000), endsWith('dans le mille${nbsp}!'));
     expect(libelleScore(14.3), 'Écart moyen${nbsp}: 14${nbsp}mireds');
   });
+
+  test('pipette', () {
+    expect(
+        messagePipette(6600),
+        'Lumière estimée${nbsp}: environ 6${fine}600${nbsp}K, si '
+        'l\'appareil était réglé sur soleil (5${fine}500${nbsp}K).');
+  });
 }

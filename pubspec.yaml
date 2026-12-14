@@ -54,4 +54,6 @@ flutter:
     - assets/icons/mon_logo1.png
     - assets/outils/balance_bles.jpg
     - assets/outils/balance_vallons.jpg
+    - assets/outils/balance_pont.jpg
+    - assets/outils/balance_vache.jpg
     - assets/outils/cadrage.jpg

@@ -123,3 +123,33 @@ const String explicationMireds = 'Le mired (un million divisé par les '
     'kelvins) mesure l\'écart comme l\'œil le voit\u00A0: 300\u00A0K '
     'd\'écart se voient bien plus vers 3\u202F000\u00A0K que vers '
     '7\u202F000\u00A0K.';
+
+// ── Mode Pipette ────────────────────────────────────────────────────────
+
+const String aidePipette = 'Touchez une zone qui devrait être blanche ou '
+    'grise\u00A0: nuage, mur, pierre, pelage clair…';
+
+/// Après une mesure : « Lumière estimée : environ 6 600 K, si l'appareil
+/// était réglé sur soleil. »
+String messagePipette(double kelvin) =>
+    'Lumière estimée\u00A0: environ ${libelleKelvin(kelvin)}, si '
+    'l\'appareil était réglé sur soleil (${libelleKelvin(reglageReferenceK)}).';
+
+const String pipetteNeutralisee =
+    'La zone touchée est devenue neutre, et toute la photo avec elle.';
+
+const String pipetteTropColoree = 'Cette zone est trop colorée pour être un '
+    'gris\u00A0: la correction fausse les couleurs. Essayez un blanc ou un '
+    'gris.';
+
+const String pipetteBrulee = 'Zone brûlée (blanc pur)\u00A0: sa couleur '
+    'n\'est plus fiable. Essayez un gris ou un blanc moins lumineux.';
+
+const String pipetteTropSombre =
+    'Zone trop sombre pour mesurer sa couleur\u00A0: essayez plus clair.';
+
+const String explicationPipette = 'C\'est le principe de la balance des '
+    'blancs personnalisée\u00A0: on photographie une charte grise sous la '
+    'lumière de la scène, et l\'appareil calcule la correction qui la rend '
+    'neutre. Attention aux blancs crème ou aux pelages\u00A0: ils ne sont pas '
+    'tout à fait neutres, et la correction refroidit alors toute la photo.';

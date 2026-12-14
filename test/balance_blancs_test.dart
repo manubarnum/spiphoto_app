@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spiphoto_app/service/outils/balance_blancs.dart';
 
@@ -107,5 +109,53 @@ void main() {
     expect(niveauDefi(7), NiveauDefi.tresBien);
     expect(niveauDefi(15), NiveauDefi.bien);
     expect(niveauDefi(40), NiveauDefi.aTravailler);
+  });
+
+  test('pipette : sRGB vers linéaire', () {
+    expect(lineaire(0), 0);
+    expect(lineaire(255), closeTo(1, 1e-9));
+    expect(lineaire(128), closeTo(0.2158, 1e-3));
+  });
+
+  test('pipette : moyenne d\'un carré 5 × 5, rogné aux bords', () {
+    // 10 × 10 pixels : moitié gauche noire, moitié droite blanche.
+    final Uint8List rgba = Uint8List(10 * 10 * 4);
+    for (int y = 0; y < 10; y++) {
+      for (int x = 5; x < 10; x++) {
+        rgba.fillRange((y * 10 + x) * 4, (y * 10 + x) * 4 + 4, 255);
+      }
+    }
+    final PixelsPhoto p = PixelsPhoto(rgba, 10, 10);
+    expect(moyenneLineaire(p, 7, 5).r, closeTo(1, 1e-9));
+    expect(moyenneLineaire(p, 1, 5).r, 0);
+    // Centré sur la frontière : 3 colonnes blanches sur 5.
+    expect(moyenneLineaire(p, 5, 5).v, closeTo(0.6, 1e-9));
+    // Dans un coin : 3 × 3 pixels seulement, tous noirs.
+    expect(moyenneLineaire(p, 0, 0).b, 0);
+    expect(zoneBrulee(p, 7, 5), isTrue);
+    expect(zoneBrulee(p, 1, 5), isFalse);
+  });
+
+  test('pipette : neutralisation d\'un gris coloré', () {
+    const Rvb gris = Rvb(0.3, 0.4, 0.5);
+    final Rvb m = neutralisation(gris);
+    expect(m.luminance, closeTo(1, 1e-9));
+    expect(gris.r * m.r, closeTo(gris.v * m.v, 1e-9));
+    expect(gris.b * m.b, closeTo(gris.v * m.v, 1e-9));
+  });
+
+  test('pipette : température estimée', () {
+    // Un gris sous une ampoule, appareil réglé sur soleil.
+    final Rvb ampoule =
+        couleurDeLumiere(3200) / couleurDeLumiere(reglageReferenceK);
+    final e = temperatureEstimee(ampoule);
+    expect(e.kelvin, closeTo(3200, 60));
+    expect(e.ecart, lessThan(0.01));
+    // Un gris bleuté (photo du pont) : lumière plus froide que le soleil.
+    expect(temperatureEstimee(const Rvb(0.87, 1, 1.19)).kelvin,
+        greaterThan(6000));
+    // Un rouge vif n'est pas un gris.
+    expect(temperatureEstimee(const Rvb(0.8, 0.1, 0.1)).ecart,
+        greaterThan(ecartMaxPipette));
   });
 }

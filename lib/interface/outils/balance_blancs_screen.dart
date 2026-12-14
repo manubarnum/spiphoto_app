@@ -5,6 +5,7 @@ import 'package:spiphoto_app/spi_colors.dart';
 import 'package:spiphoto_app/interface/outils/textes_balance.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/balance_blancs.dart';
+import 'package:spiphoto_app/service/outils/pixels_photo_service.dart';
 import 'package:spiphoto_app/service/outils/preferences_balance.dart';
 
 /// Photos de référence, bien équilibrées, avec des zones neutres.
@@ -38,7 +39,22 @@ class BalanceBlancsScreen extends StatefulWidget {
   State<BalanceBlancsScreen> createState() => _BalanceBlancsScreenState();
 }
 
-enum _Mode { decouverte, defi }
+/// Photos de la pipette, avec une dominante à corriger.
+enum PhotoPipette {
+  pont('Pont', 'assets/outils/balance_pont.jpg', 960 / 1440),
+  vache('Vache', 'assets/outils/balance_vache.jpg', 1440 / 964);
+
+  final String nom;
+  final String asset;
+  final double rapport;
+
+  const PhotoPipette(this.nom, this.asset, this.rapport);
+}
+
+/// Résultat d'une mesure à la pipette.
+enum _Mesure { neutralisee, tropColoree, brulee, tropSombre }
+
+enum _Mode { decouverte, defi, pipette }
 
 class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
   _Mode _mode = _Mode.decouverte;
@@ -77,6 +93,59 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
   /// Les photos alternent d'une manche à l'autre.
   PhotoBalance get _photoDefi =>
       PhotoBalance.values[(_manche - 1) % PhotoBalance.values.length];
+
+  // ── Pipette ──
+  PhotoPipette _photoPipette = PhotoPipette.pont;
+
+  /// Point touché, de 0 à 1 sur chaque axe.
+  Offset? _point;
+  _Mesure? _mesure;
+  Rvb? _correction;
+  double? _estimeK;
+
+  void _choisirPhotoPipette(PhotoPipette p) {
+    PixelsPhotoService.charger(p.asset);
+    setState(() {
+      _photoPipette = p;
+      _effacerMesure();
+    });
+  }
+
+  void _effacerMesure() {
+    _point = null;
+    _mesure = null;
+    _correction = null;
+    _estimeK = null;
+  }
+
+  Future<void> _mesurer(Offset point) async {
+    final PhotoPipette photo = _photoPipette;
+    final PixelsPhoto pixels = await PixelsPhotoService.charger(photo.asset);
+    if (!mounted || photo != _photoPipette) return;
+    final int x = (point.dx * (pixels.largeur - 1)).round();
+    final int y = (point.dy * (pixels.hauteur - 1)).round();
+    final Rvb gris = moyenneLineaire(pixels, x, y);
+    setState(() {
+      _point = point;
+      if (gris.luminance < luminanceMinPipette) {
+        _mesure = _Mesure.tropSombre;
+      } else if (zoneBrulee(pixels, x, y)) {
+        _mesure = _Mesure.brulee;
+      } else {
+        final ({double kelvin, double ecart}) e = temperatureEstimee(gris);
+        _correction = neutralisation(gris);
+        _estimeK = e.kelvin;
+        _mesure = e.ecart > ecartMaxPipette
+            ? _Mesure.tropColoree
+            : _Mesure.neutralisee;
+      }
+    });
+  }
+
+  void _changerMode(_Mode mode) {
+    if (mode == _Mode.pipette) PixelsPhotoService.charger(_photoPipette.asset);
+    setState(() => _mode = mode);
+  }
 
   @override
   void initState() {
@@ -125,6 +194,7 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
 
   void _reinitialiser() {
     if (_mode == _Mode.defi) return _nouvellePartie();
+    if (_mode == _Mode.pipette) return setState(_effacerMesure);
     setState(() {
       _scene = Lumiere.soleil;
       _prereglage = Lumiere.soleil;
@@ -183,13 +253,16 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool defi = _mode == _Mode.defi;
     return Scaffold(
       backgroundColor: context.spi.fond,
       appBar: barreOutil(
         context,
         titre: 'Balance des blancs',
-        aideReinitialiser: defi ? 'Nouvelle partie' : 'Revenir au plein soleil',
+        aideReinitialiser: switch (_mode) {
+          _Mode.decouverte => 'Revenir au plein soleil',
+          _Mode.defi => 'Nouvelle partie',
+          _Mode.pipette => 'Annuler la correction',
+        },
         onReinitialiser: _reinitialiser,
       ),
       body: DispositionOutil(
@@ -201,23 +274,32 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
                 ButtonSegment(
                   value: _Mode.decouverte,
                   label: Text('Découverte'),
-                  icon: Icon(Icons.tune_outlined),
                 ),
                 ButtonSegment(
                   value: _Mode.defi,
                   label: Text('Défi'),
-                  icon: Icon(Icons.emoji_events_outlined),
+                ),
+                ButtonSegment(
+                  value: _Mode.pipette,
+                  label: Text('Pipette'),
                 ),
               ],
               selected: {_mode},
               showSelectedIcon: false,
-              onSelectionChanged: (choix) =>
-                  setState(() => _mode = choix.first),
+              onSelectionChanged: (choix) => _changerMode(choix.first),
             ),
           ),
-          if (defi) ..._apercuDefi(context) else ..._apercuDecouverte(context),
+          ...switch (_mode) {
+            _Mode.decouverte => _apercuDecouverte(context),
+            _Mode.defi => _apercuDefi(context),
+            _Mode.pipette => _apercuPipette(context),
+          },
         ],
-        reglages: defi ? _reglagesDefi() : _reglagesDecouverte(),
+        reglages: switch (_mode) {
+          _Mode.decouverte => _reglagesDecouverte(),
+          _Mode.defi => _reglagesDefi(),
+          _Mode.pipette => _reglagesPipette(context),
+        },
       ),
     );
   }
@@ -407,6 +489,190 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
           onKelvin: _changerKelvinDefi,
         ),
       ];
+
+  List<Widget> _apercuPipette(BuildContext context) {
+    final TextStyle principal = TextStyle(
+      color: context.spi.encre,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      height: 1.35,
+    );
+    final TextStyle secondaire = TextStyle(
+      color: context.spi.encreSecondaire,
+      fontSize: 12,
+      height: 1.4,
+    );
+    final String? alerte = switch (_mesure) {
+      _Mesure.tropColoree => pipetteTropColoree,
+      _Mesure.brulee => pipetteBrulee,
+      _Mesure.tropSombre => pipetteTropSombre,
+      _ => null,
+    };
+    return [
+      _Puces<PhotoPipette>(
+        valeurs: PhotoPipette.values,
+        choisie: _photoPipette,
+        libelle: (p) => p.nom,
+        onChoix: _choisirPhotoPipette,
+      ),
+      _PhotoPipette(
+        photo: _photoPipette,
+        correction: _correction,
+        point: _point,
+        avant: _avant,
+        onMesure: _mesurer,
+        onAvant: (v) => setState(() => _avant = v),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+        child: Text(
+          _correction == null
+              ? aidePipette
+              : 'Appui long sur la photo\u00A0: la photo sans correction.',
+          style: TextStyle(color: context.spi.encreTertiaire, fontSize: 11),
+        ),
+      ),
+      if (_mesure != null)
+        Card(
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_estimeK != null && _mesure == _Mesure.neutralisee)
+                  Text(messagePipette(_estimeK!), style: principal),
+                if (_mesure == _Mesure.neutralisee)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(pipetteNeutralisee, style: secondaire),
+                  ),
+                if (alerte != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.warning_amber_rounded,
+                            size: 18, color: context.spi.accent),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(alerte, style: secondaire)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _reglagesPipette(BuildContext context) => [
+        const _Titre('Balance personnalisée'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(
+            explicationPipette,
+            style: TextStyle(
+              color: context.spi.encreSecondaire,
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ];
+}
+
+/// Photo de la pipette, entière (la photo en hauteur est limitée en
+/// hauteur), touchée pour mesurer ; appui long : sans correction.
+class _PhotoPipette extends StatelessWidget {
+  final PhotoPipette photo;
+  final Rvb? correction;
+  final Offset? point;
+  final bool avant;
+  final ValueChanged<Offset> onMesure;
+  final ValueChanged<bool> onAvant;
+
+  const _PhotoPipette({
+    required this.photo,
+    required this.correction,
+    required this.point,
+    required this.avant,
+    required this.onMesure,
+    required this.onAvant,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 440),
+          child: AspectRatio(
+            aspectRatio: photo.rapport,
+            child: LayoutBuilder(builder: (context, c) {
+              final Size taille = c.biggest;
+              return GestureDetector(
+                onTapUp: (d) => onMesure(Offset(
+                  (d.localPosition.dx / taille.width).clamp(0.0, 1.0),
+                  (d.localPosition.dy / taille.height).clamp(0.0, 1.0),
+                )),
+                onLongPressStart: (_) => onAvant(true),
+                onLongPressEnd: (_) => onAvant(false),
+                onLongPressCancel: () => onAvant(false),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColorFiltered(
+                        colorFilter: ColorFilter.matrix(matriceCouleur(
+                            avant || correction == null
+                                ? Rvb.neutre
+                                : correction!)),
+                        child: Image.asset(
+                          photo.asset,
+                          fit: BoxFit.fill,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                      if (point != null)
+                        Positioned(
+                          left: point!.dx * taille.width - 12,
+                          top: point!.dy * taille.height - 12,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 2),
+                                boxShadow: const [
+                                  BoxShadow(
+                                      color: Colors.black54, blurRadius: 3),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (avant)
+                        const Positioned(
+                          left: 8,
+                          top: 8,
+                          child: _Badge('Sans correction'),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Température de l'appareil : boutons par 100 K, curseur en mireds.
