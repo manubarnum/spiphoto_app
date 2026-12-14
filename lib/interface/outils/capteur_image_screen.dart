@@ -3,12 +3,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:spiphoto_app/spi_colors.dart';
+import 'package:spiphoto_app/interface/outils/balance_blancs_screen.dart';
+import 'package:spiphoto_app/interface/outils/textes_balance.dart'
+    show libelleKelvin;
 import 'package:spiphoto_app/interface/outils/textes_exposition.dart'
     show ecartIL;
 import 'package:spiphoto_app/interface/outils/textes_raw.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
-import 'package:spiphoto_app/service/outils/balance_blancs.dart'
-    show PixelsPhoto;
+import 'package:spiphoto_app/service/outils/balance_blancs.dart';
 import 'package:spiphoto_app/service/outils/pixels_photo_service.dart';
 import 'package:spiphoto_app/service/outils/raw.dart';
 
@@ -28,9 +30,9 @@ enum ExtraitRaw {
 }
 
 /// Pixels RVBA → image affichable.
-Future<ui.Image> imageDepuis(ImageLineaire im) {
+Future<ui.Image> imageDepuis(ImageLineaire im, {double courbe = 1}) {
   final Completer<ui.Image> fini = Completer<ui.Image>();
-  ui.decodeImageFromPixels(versRgba(im), im.largeur, im.hauteur,
+  ui.decodeImageFromPixels(versRgba(im, force: courbe), im.largeur, im.hauteur,
       ui.PixelFormat.rgba8888, fini.complete);
   return fini.future;
 }
@@ -60,6 +62,19 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
   /// Page 3 : méthode de dématriçage ; appui long = scène d'origine.
   MethodeDematricage _methode = MethodeDematricage.bilineaire;
   bool _avant = false;
+
+  /// Page 4 : balance appliquée, et son réglage.
+  bool _balance = false;
+  double _reglageK = lumiereExtraitsK;
+
+  /// Page 5 : force de la courbe tonale, de 0 (linéaire) à 1 (sRGB).
+  double _courbe = 0;
+
+  /// Données brutes dématriçées de l'extrait (pages 4 et 5), calculées une
+  /// fois par extrait.
+  ImageLineaire? _brut;
+  ImageLineaire get _brutDematrice =>
+      _brut ??= dematricerBilineaire(capterBrut(_scene!));
 
   ui.Image? _image;
   final Map<int, ui.Image> _degrades = {};
@@ -114,8 +129,14 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
           MethodeDematricage.voisin => dematricerVoisin(capter(scene)),
           MethodeDematricage.bilineaire => dematricerBilineaire(capter(scene)),
         },
+      EtapeRaw.balance => _balance
+          ? appliquerBalance(_brutDematrice, multiplicateursBalance(_reglageK))
+          : _brutDematrice,
+      EtapeRaw.courbe => appliquerBalance(
+          _brutDematrice, multiplicateursBalance(lumiereExtraitsK)),
     };
-    final ui.Image im = await imageDepuis(vue);
+    final ui.Image im =
+        await imageDepuis(vue, courbe: _etape == EtapeRaw.courbe ? _courbe : 1);
     if (!mounted || n != _calcul) return im.dispose();
     final ui.Image? ancienne = _image;
     setState(() => _image = im);
@@ -132,6 +153,7 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
     setState(() {
       _extrait = e;
       _scene = null;
+      _brut = null;
     });
     _chargerExtrait(e);
     _zoomer();
@@ -149,6 +171,7 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       EtapeRaw.photosites => null,
       EtapeRaw.bayer => (128, 128),
       EtapeRaw.dematricage => _extrait.zoneDetails,
+      EtapeRaw.balance || EtapeRaw.courbe => null,
     };
     if (centre == null || _cote <= 0) {
       _zoom.value = Matrix4.identity();
@@ -167,6 +190,9 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       _tiers = 0;
       _filtres = false;
       _methode = MethodeDematricage.bilineaire;
+      _balance = false;
+      _reglageK = lumiereExtraitsK;
+      _courbe = 0;
     });
     _zoomer();
   }
@@ -246,6 +272,8 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
             EtapeRaw.photosites => _reglagesPhotosites(context),
             EtapeRaw.bayer => _reglagesBayer(context),
             EtapeRaw.dematricage => _reglagesDematricage(context),
+            EtapeRaw.balance => _reglagesBalance(context),
+            EtapeRaw.courbe => _reglagesCourbe(context),
           },
         ],
       ),
@@ -347,6 +375,80 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
         ),
       ];
 
+  List<Widget> _reglagesBalance(BuildContext context) => [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Brut')),
+              ButtonSegment(value: true, label: Text('Balance appliquée')),
+            ],
+            selected: {_balance},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => _changer(() => _balance = v.first),
+          ),
+        ),
+        const SizedBox(height: 6),
+        CarteReglage(
+          nom: 'Réglage de l\'appareil',
+          valeur: libelleKelvin(_reglageK),
+          detail:
+              'Lumière de la scène\u00A0: ${libelleKelvin(lumiereExtraitsK)}',
+          actif: _balance,
+          curseur: curseurDepuisKelvin(_reglageK),
+          max: 1,
+          etiquetteCurseur: libelleKelvin(_reglageK),
+          aideMoins: 'Température plus basse',
+          aidePlus: 'Température plus haute',
+          onMoins: _reglageK > kelvinMin
+              ? () => _changer(
+                  () => _reglageK = ((_reglageK - 1) / 100).floor() * 100.0)
+              : null,
+          onPlus: _reglageK < kelvinMax
+              ? () => _changer(
+                  () => _reglageK = ((_reglageK + 1) / 100).ceil() * 100.0)
+              : null,
+          onCurseur: (p) => _changer(() => _reglageK = kelvinDepuisCurseur(p)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const BalanceBlancsScreen(),
+            )),
+            icon: const Icon(Icons.wb_auto_outlined),
+            label: const Text(lienBalance),
+          ),
+        ),
+      ];
+
+  List<Widget> _reglagesCourbe(BuildContext context) => [
+        CarteReglage(
+          nom: 'Courbe',
+          valeur: libelleCourbe(_courbe),
+          detail: libelleGrisMoyen(_courbe),
+          curseur: _courbe,
+          max: 1,
+          divisions: 20,
+          etiquetteCurseur: libelleCourbe(_courbe),
+          aideMoins: 'Moins de courbe',
+          aidePlus: 'Plus de courbe',
+          onMoins: _courbe > 0
+              ? () =>
+                  _changer(() => _courbe = ((_courbe * 20).round() - 1) / 20)
+              : null,
+          onPlus: _courbe < 1
+              ? () =>
+                  _changer(() => _courbe = ((_courbe * 20).round() + 1) / 20)
+              : null,
+          onCurseur: (v) => _changer(() => _courbe = v),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Center(child: _GraphiqueCourbe(force: _courbe)),
+        ),
+      ];
+
   List<Widget> _reglagesDematricage(BuildContext context) => [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -392,6 +494,78 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
         ),
         const SizedBox(height: 12),
       ];
+}
+
+/// La courbe tonale : valeur linéaire (abscisse) → valeur affichée
+/// (ordonnée), avec la diagonale (aucune courbe) et le gris moyen.
+class _GraphiqueCourbe extends StatelessWidget {
+  final double force;
+
+  const _GraphiqueCourbe({required this.force});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: 160,
+      child: CustomPaint(
+        painter: _PeintreCourbe(
+          force: force,
+          trait: SpiColors.olive,
+          grille: context.spi.encreTertiaire,
+          fond: context.spi.surface,
+        ),
+      ),
+    );
+  }
+}
+
+class _PeintreCourbe extends CustomPainter {
+  final double force;
+  final Color trait;
+  final Color grille;
+  final Color fond;
+
+  _PeintreCourbe({
+    required this.force,
+    required this.trait,
+    required this.grille,
+    required this.fond,
+  });
+
+  @override
+  void paint(Canvas canvas, Size taille) {
+    Offset point(double x, double y) =>
+        Offset(x * taille.width, (1 - y) * taille.height);
+    canvas.drawRect(Offset.zero & taille, Paint()..color = fond);
+    final Paint fin = Paint()
+      ..color = grille
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    canvas.drawRect(Offset.zero & taille, fin);
+    canvas.drawLine(point(0, 0), point(1, 1), fin);
+    // Gris moyen : 18 % de la lumière.
+    final double g = courbeTonale(0.18, force);
+    canvas.drawLine(point(0.18, 0), point(0.18, g), fin);
+    canvas.drawLine(point(0, g), point(0.18, g), fin);
+    final Path chemin = Path()..moveTo(0, taille.height);
+    for (int i = 1; i <= 100; i++) {
+      final double x = i / 100;
+      final Offset p = point(x, courbeTonale(x, force));
+      chemin.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      chemin,
+      Paint()
+        ..color = trait
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke,
+    );
+    canvas.drawCircle(point(0.18, g), 4, Paint()..color = trait);
+  }
+
+  @override
+  bool shouldRepaint(_PeintreCourbe ancien) =>
+      ancien.force != force || ancien.trait != trait || ancien.fond != fond;
 }
 
 /// L'extrait agrandi, pixels nets, zoom par pincement.

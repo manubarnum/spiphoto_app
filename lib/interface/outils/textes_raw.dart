@@ -4,12 +4,14 @@
 import 'package:spiphoto_app/service/outils/raw.dart';
 
 /// Étapes du parcours, dans l'ordre.
-enum EtapeRaw { photosites, bayer, dematricage }
+enum EtapeRaw { photosites, bayer, dematricage, balance, courbe }
 
 String titreEtape(EtapeRaw e) => switch (e) {
       EtapeRaw.photosites => 'Les photosites',
       EtapeRaw.bayer => 'La matrice de Bayer',
       EtapeRaw.dematricage => 'Le dématriçage',
+      EtapeRaw.balance => 'La balance des blancs',
+      EtapeRaw.courbe => 'La courbe tonale',
     };
 
 String explicationEtape(EtapeRaw e) => switch (e) {
@@ -29,6 +31,18 @@ String explicationEtape(EtapeRaw e) => switch (e) {
           'et du moiré apparaissent. Les appareils emploient des méthodes '
           'plus fines, et souvent un filtre qui adoucit l\'image avant le '
           'capteur.',
+      EtapeRaw.balance => 'Les données brutes sont verdâtres\u00A0: les '
+          'photosites verts captent plus de lumière que les rouges et les '
+          'bleus. L\'appareil multiplie le rouge et le bleu pour que les '
+          'blancs redeviennent blancs, selon la lumière de la scène\u00A0: '
+          'c\'est la balance des blancs. Dans un RAW, elle n\'est qu\'une '
+          'indication\u00A0: on la change après coup sans rien perdre.',
+      EtapeRaw.courbe => 'Les photosites comptent la lumière de façon '
+          'linéaire\u00A0: deux fois plus de lumière, deux fois plus de '
+          'signal. L\'œil, lui, distingue bien mieux les nuances dans les '
+          'ombres. Affichées telles quelles, les valeurs donnent une image '
+          'sombre et terne\u00A0; l\'appareil applique une courbe (gamma) '
+          'qui éclaircit les ombres et les tons moyens.',
     };
 
 /// « 16 384 », « 256 ».
@@ -81,3 +95,18 @@ String legendeMethode(MethodeDematricage m) => switch (m) {
 
 const String aideAvantApres = 'Appui long sur la photo\u00A0: la scène '
     'd\'origine.';
+
+/// Force de la courbe tonale (0 à 1) : « Aucune (linéaire) », « 50 % »,
+/// « Complète (sRGB) ».
+String libelleCourbe(double force) {
+  final int p = (force * 100).round();
+  if (p <= 0) return 'Aucune (linéaire)';
+  if (p >= 100) return 'Complète (sRGB)';
+  return '$p\u00A0%';
+}
+
+/// « Gris moyen (18 %) affiché à 118 sur 255 ».
+String libelleGrisMoyen(double force) => 'Gris moyen (18\u00A0%) affiché à '
+    '${(courbeTonale(0.18, force) * 255).round()} sur 255';
+
+const String lienBalance = 'Ouvrir l\'outil Balance des blancs';

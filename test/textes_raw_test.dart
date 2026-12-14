@@ -31,4 +31,12 @@ void main() {
       expect(legendeMethode(m), endsWith('.'));
     }
   });
+
+  test('courbe tonale', () {
+    expect(libelleCourbe(0), 'Aucune (linéaire)');
+    expect(libelleCourbe(0.5), '50$nbsp%');
+    expect(libelleCourbe(1), 'Complète (sRGB)');
+    expect(libelleGrisMoyen(0), 'Gris moyen (18$nbsp%) affiché à 46 sur 255');
+    expect(libelleGrisMoyen(1), endsWith('à 118 sur 255'));
+  });
 }

@@ -194,4 +194,20 @@ void main() {
     expect(marches(14), 256);
     expect(degradeOmbres(14).canal(255, 0, 0), closeTo(1, 1e-3));
   });
+
+  test('données brutes verdâtres, balance qui les neutralise', () {
+    final ImageLineaire gris = uniforme(4, 4, 0.4, 0.4, 0.4);
+    final ImageLineaire brut = dematricerBilineaire(capterBrut(gris));
+    expect(brut.canal(1, 1, 1), greaterThan(brut.canal(1, 1, 0)));
+    expect(brut.canal(1, 1, 1), greaterThan(brut.canal(1, 1, 2)));
+    final Rvb m = multiplicateursBalance(lumiereExtraitsK);
+    final ImageLineaire balance = appliquerBalance(brut, m);
+    final double r = balance.canal(1, 1, 0);
+    expect(balance.canal(1, 1, 1), closeTo(r, 1e-3));
+    expect(balance.canal(1, 1, 2), closeTo(r, 1e-3));
+    // Réglage trop bas (ampoule) : le gris bleuit.
+    final ImageLineaire froid =
+        appliquerBalance(brut, multiplicateursBalance(3200));
+    expect(froid.canal(1, 1, 2), greaterThan(froid.canal(1, 1, 0)));
+  });
 }

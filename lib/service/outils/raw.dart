@@ -293,3 +293,27 @@ ImageLineaire degradeOmbres(int bits, {int largeur = 256}) {
   }
   return im;
 }
+
+/// Sensibilité relative des photosites rouges, verts et bleus à une lumière
+/// du jour (valeurs typiques d'un capteur) : les données brutes d'un RAW
+/// sont verdâtres.
+const Rvb sensibiliteCapteur = Rvb(0.5, 1, 0.65);
+
+/// Température supposée de la lumière des extraits.
+const double lumiereExtraitsK = 5500;
+
+/// Ce que mesure un vrai capteur : la scène vue à travers sa sensibilité.
+Mosaique capterBrut(ImageLineaire scene) =>
+    capter(appliquerBalance(scene, sensibiliteCapteur));
+
+/// Multiplicateurs de la balance des blancs d'un appareil réglé sur
+/// [reglageK] : compenser la sensibilité du capteur (le vert à 1, comme
+/// dans un RAW), puis l'écart entre la lumière des extraits et le réglage.
+Rvb multiplicateursBalance(double reglageK) {
+  final Rvb c = coefficients(lumiereExtraitsK, reglageK);
+  return Rvb(
+    c.r / sensibiliteCapteur.r,
+    c.v / sensibiliteCapteur.v,
+    c.b / sensibiliteCapteur.b,
+  );
+}
