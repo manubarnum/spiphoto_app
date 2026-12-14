@@ -21,6 +21,10 @@ class ObjectifTelephone {
   /// Caméra logique, qui regroupe des caméras physiques.
   final bool logique;
 
+  /// Objectif principal : la première caméra arrière que donne Android
+  /// (par convention la caméra « 0 »).
+  final bool principal;
+
   const ObjectifTelephone({
     required this.id,
     required this.sens,
@@ -28,7 +32,18 @@ class ObjectifTelephone {
     required this.largeur,
     required this.hauteur,
     this.logique = false,
+    this.principal = false,
   });
+
+  ObjectifTelephone _commePrincipal() => ObjectifTelephone(
+        id: id,
+        sens: sens,
+        focale: focale,
+        largeur: largeur,
+        hauteur: hauteur,
+        logique: logique,
+        principal: true,
+      );
 
   double get diagonale => sqrt(largeur * largeur + hauteur * hauteur);
 
@@ -75,8 +90,9 @@ class ObjectifTelephone {
 }
 
 /// Objectifs lus sur le canal : caméras logiques retirées quand leurs
-/// caméras physiques sont listées du même côté, doublons retirés ; arrière
-/// d'abord, puis avant, chacun du plus court au plus long.
+/// caméras physiques sont listées du même côté, doublons retirés ; la
+/// première caméra arrière restante est la principale. Arrière d'abord,
+/// puis avant, chacun du plus court au plus long.
 List<ObjectifTelephone> objectifsDepuisCanal(List<Object?> brut) {
   final List<ObjectifTelephone> lus = brut
       .whereType<Map<Object?, Object?>>()
@@ -89,6 +105,8 @@ List<ObjectifTelephone> objectifsDepuisCanal(List<Object?> brut) {
     if (retenus.any(o._memeQue)) continue;
     retenus.add(o);
   }
+  final int i = retenus.indexWhere((o) => o.sens == SensObjectif.arriere);
+  if (i >= 0) retenus[i] = retenus[i]._commePrincipal();
   retenus.sort((a, b) {
     final int s = a.sens.index.compareTo(b.sens.index);
     return s != 0 ? s : a.focaleEquivalente.compareTo(b.focaleEquivalente);

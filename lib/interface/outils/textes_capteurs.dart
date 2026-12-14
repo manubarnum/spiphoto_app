@@ -86,9 +86,11 @@ String legendeCadrage({required bool depasse}) =>
     'avec le même objectif, plus le capteur est petit, plus il recadre.'
     '${depasse ? ' À cette focale, le champ choisi dépasse la photo.' : ''}';
 
-/// Nature d'un objectif du téléphone, d'après sa focale équivalente.
+/// Nature d'un objectif du téléphone : avant, principal, sinon d'après sa
+/// focale équivalente.
 String natureObjectif(ObjectifTelephone o) {
   if (o.sens == SensObjectif.avant) return 'Caméra avant';
+  if (o.principal) return 'Principal';
   final double eq = o.focaleEquivalente;
   if (eq < 20) return 'Ultra grand-angle';
   if (eq < 35) return 'Grand-angle';

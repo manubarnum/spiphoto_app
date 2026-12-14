@@ -42,6 +42,7 @@ void main() {
       camera('1', 'avant', 2.24, 3.64, 2.73),
     ]);
     expect(o.map((e) => e.id), ['3', '1']);
+    expect(o.first.principal, isTrue);
   });
 
   test('doublons et entrées invalides retirés', () {
@@ -65,8 +66,10 @@ void main() {
   test('textes', () {
     final List<ObjectifTelephone> o = objectifsDepuisCanal(xiaomi);
     expect(o.map(natureObjectif),
-        ['Ultra grand-angle', 'Grand-angle', 'Caméra avant']);
-    expect(detailObjectif(o[1]), '4,94\u00A0mm réels · capteur 6,6\u00A0×\u00A04,9\u00A0mm · ×5,3');
+        ['Ultra grand-angle', 'Principal', 'Caméra avant']);
+    expect(o.where((e) => e.principal).map((e) => e.id), ['0']);
+    expect(detailObjectif(o[1]),
+        '4,94\u00A0mm réels · capteur 6,6\u00A0×\u00A04,9\u00A0mm · ×5,3');
     expect(equivalentObjectif(o[1]), '≈\u00A026\u00A0mm éq.');
   });
 }
