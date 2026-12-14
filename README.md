@@ -13,7 +13,7 @@ Application mobile du club photo **SPIPHOTO**, développée avec Flutter. Elle p
 - 🖥️ **Fond d'écran avec aperçu** — choix de l'écran (accueil, verrouillage ou les deux), recadrage (zoom et déplacement) dans une maquette aux proportions du téléphone, puis pose
 - ❤️ **Mes favoris** — les photos mises en favori, de la plus récente à la plus ancienne, synchronisées en temps réel
 - 👥 **Le Club** — les photos préférées des membres, triables par nombre de favoris ou par date, avec les membres qui les ont choisies ; en tête, un bandeau annonce le prochain rendez-vous du club (un tap ouvre l'agenda, la croix le masque)
-- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Heure dorée et heure bleue : pour un lieu (position du téléphone, commune recherchée ou lieu enregistré) et une date, frise de la journée, créneaux du matin et du soir, lever et coucher avec la direction du soleil, et une boussole en direct pour faire face au lever ou au coucher. Prise de vue : une photo, puis l'effet d'autres réglages simulé dessus (flou de l'arrière-plan, pose longue, exposition, grain), en avant / après, à enregistrer ou partager ; ouverte aussi depuis le calculateur et la profondeur de champ avec leurs réglages. Sans compte ; seuls la recherche d'une commune et le premier téléchargement du modèle de détourage utilisent le réseau
+- 🎛️ **Outils** — calculateur d'exposition pédagogique (ouverture, vitesse, ISO) : en mode Équivalence, un réglage verrouillé et le troisième qui compense ; en mode Libre, une jauge de l'écart avec une référence ; une vignette illustre le flou d'arrière-plan, le mouvement et le grain, avec le mode du reflex correspondant. Profondeur de champ selon le format du capteur (plein format, APS-C, Micro 4/3, smartphone), la focale, l'ouverture et la distance de mise au point, avec un schéma de la zone nette et la mise au point à l'hyperfocale. Capteurs et focales : focale équivalente, angle de champ et flou équivalent selon la taille du capteur, capteurs à l'échelle, cadre de chaque capteur sur une photo, et les objectifs du téléphone (focale réelle, capteur, équivalent). Heure dorée et heure bleue : pour un lieu (position du téléphone, commune recherchée ou lieu enregistré) et une date, frise de la journée, créneaux du matin et du soir, lever et coucher avec la direction du soleil, et une boussole en direct pour faire face au lever ou au coucher. Prise de vue : une photo, puis l'effet d'autres réglages simulé dessus (flou de l'arrière-plan, pose longue, exposition, grain), en avant / après, à enregistrer ou partager ; ouverte aussi depuis le calculateur et la profondeur de champ avec leurs réglages. Sans compte ; seuls la recherche d'une commune et le premier téléchargement du modèle de détourage utilisent le réseau
 - 📅 **Agenda du Club** — les rendez-vous à venir du calendrier Google du club, regroupés par mois, avec description dépliable et lieu ouvert dans l'application de cartes ; les événements récurrents et sur plusieurs jours sont pris en charge
 - 👤 **Compte** — connexion Google réservée aux comptes **@spiphoto.fr**, depuis l'icône en haut à droite ; suppression du compte, de son nom et de tous ses favoris depuis « Mon compte » (le compte Google n'est pas touché, voir la [politique de confidentialité](https://www.spiphoto.fr/politique-confidentialite-app/))
 - 🌗 **Mode jour / nuit** — même palette et même comportement que le site : suit le réglage du téléphone, puis garde le choix de l'utilisateur
@@ -79,6 +79,9 @@ lib/
 │       ├── profondeur_champ_screen.dart  # Profondeur de champ
 │       ├── schema_profondeur.dart     # Schéma de la zone nette
 │       ├── textes_profondeur.dart     # Textes de la profondeur de champ (fonctions pures)
+│       ├── capteurs_focales_screen.dart  # Capteurs et focales (dont « Votre téléphone »)
+│       ├── visuels_capteurs.dart      # Capteurs à l'échelle, cadrage sur une photo
+│       ├── textes_capteurs.dart       # Textes des capteurs et focales (fonctions pures)
 │       ├── heure_doree_screen.dart    # Heure dorée et heure bleue
 │       ├── frise_soleil.dart          # Frise de la journée et flèche de direction
 │       ├── choix_lieu.dart            # Choix du lieu (position, recherche, lieux enregistrés)
@@ -93,6 +96,9 @@ lib/
     │   ├── preferences_calculateur.dart  # Pas de réglage mémorisé
     │   ├── profondeur_champ.dart      # Zone nette et hyperfocale (Dart pur)
     │   ├── preferences_profondeur.dart   # Format de capteur mémorisé
+    │   ├── capteurs.dart              # Capteurs, focales et ouvertures équivalentes, angles (Dart pur)
+    │   ├── objectifs.dart             # Objectifs du téléphone : lecture, équivalents (Dart pur)
+    │   ├── objectifs_service.dart     # Lecture des objectifs (MethodChannel Android)
     │   ├── soleil.dart                # Position du soleil, heure dorée et heure bleue (NOAA, Dart pur)
     │   ├── lieux.dart                 # Lieux : modèle, réponses de la Géoplateforme, fuseaux
     │   ├── lieux_service.dart         # Lieu courant, lieux enregistrés, recherche, position
@@ -123,12 +129,16 @@ lib/
 android/app/src/main/kotlin/.../MainActivity.kt   # Pose du fond d'écran (recadrage), moteur Flutter en cache
 android/app/src/main/kotlin/.../Boussole.kt       # Cap du téléphone pour la boussole en direct
 android/app/src/main/kotlin/.../Galerie.kt        # Enregistrement d'une photo dans la galerie (MediaStore)
+android/app/src/main/kotlin/.../Objectifs.kt      # Focales et capteurs des caméras (Camera2, sans permission)
 test/
 ├── agenda_service_test.dart           # Lecture du calendrier iCal
 ├── exposition_test.dart               # Calcul d'exposition, effets, mode du boîtier
 ├── textes_exposition_test.dart        # Textes du calculateur
 ├── profondeur_champ_test.dart         # Zone nette, hyperfocale, changement de format
 ├── textes_profondeur_test.dart        # Textes de la profondeur de champ
+├── capteurs_test.dart                 # Équivalences, angles de champ, crans, passage à la profondeur
+├── textes_capteurs_test.dart          # Textes des capteurs et focales
+├── objectifs_test.dart                # Objectifs du téléphone (valeurs relevées sur un Xiaomi)
 ├── soleil_test.dart                   # Heure dorée et bleue (Forges-les-Eaux, régions polaires)
 ├── lieux_test.dart                    # Lieux, réponses de la Géoplateforme, heure de Paris
 ├── textes_soleil_test.dart            # Textes de l'heure dorée
@@ -149,8 +159,10 @@ test/
 firestore_test/                        # Règles Firestore testées dans l'émulateur (Node)
 
 assets/
-└── icons/
-    └── mon_logo1.png                  # Logo de l'application
+├── icons/
+│   └── mon_logo1.png                  # Logo de l'application
+└── outils/
+    └── cadrage.jpg                    # Photo du cadrage par capteur (outil capteurs et focales)
 ```
 
 ---
