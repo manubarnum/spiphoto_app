@@ -47,7 +47,9 @@ void main() {
     expect(focaleSuivante(600, Capteur.apsC), isNull);
     expect(focalePrecedente(8, Capteur.apsC), isNull);
     expect(focaleSuivante(47, Capteur.apsC), 50);
-    expect(focaleSuivante(5, Capteur.smartphone), 6);
+    expect(focaleSuivante(5, Capteur.smartphone), 5.5);
+    expect(Capteur.smartphone.focaleMin, 3);
+    expect(Capteur.smartphone.focaleMax, 7);
     expect(cranLePlusProche(52, Capteur.apsC), 50);
     expect(cranLePlusProche(1000, Capteur.apsC), 600);
     for (final c in Capteur.values) {

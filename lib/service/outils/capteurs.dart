@@ -47,7 +47,7 @@ enum Capteur {
   double get surface => largeur * hauteur;
 
   /// Crans de focale réelle (en mm) des boutons − / + : objectifs courants
-  /// de 8 à 600 mm ; pour un téléphone, focales réelles de ses modules.
+  /// de 8 à 600 mm ; pour un téléphone, de 3 à 7 mm.
   List<double> get crans =>
       this == Capteur.smartphone ? _cransTelephone : _cransBoitier;
 
@@ -64,20 +64,10 @@ const List<double> _cransBoitier = [
   135, 150, 200, 300, 400, 500, 600,
 ];
 
-const List<double> _cransTelephone = [
-  2,
-  2.5,
-  3,
-  4,
-  5,
-  6,
-  7,
-  8,
-  9,
-  10,
-  12,
-  15,
-];
+// Focales réelles plausibles pour un capteur 1/2″ (≈ 16 à 38 mm éq.) :
+// les ultra grand-angles et les téléobjectifs des téléphones ont des
+// capteurs plus petits, d'où des focales réelles hors de cette plage.
+const List<double> _cransTelephone = [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7];
 
 /// Focale équivalente en plein format (même cadrage), en mm.
 double focaleEquivalente(double focale, Capteur capteur) =>
