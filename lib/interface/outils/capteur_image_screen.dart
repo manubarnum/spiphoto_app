@@ -16,8 +16,8 @@ import 'package:spiphoto_app/service/outils/raw.dart';
 
 /// Extraits de 256 px, affichés agrandis.
 enum ExtraitRaw {
-  bois('Bois', 'assets/outils/raw_bois.png', (216, 88)),
-  vache('Vache', 'assets/outils/raw_vache.png', (120, 184));
+  bois('Bois', 'assets/outils/raw_bois.png', (216, 88), (88, 88)),
+  vache('Vache', 'assets/outils/raw_vache.png', (120, 184), (32, 224));
 
   final String nom;
   final String asset;
@@ -26,7 +26,10 @@ enum ExtraitRaw {
   /// trompe le plus, mesurée sur l'extrait.
   final (double, double) zoneDetails;
 
-  const ExtraitRaw(this.nom, this.asset, this.zoneDetails);
+  /// Centre de la zone d'ombre la plus sombre, mesurée sur l'extrait.
+  final (double, double) zoneOmbres;
+
+  const ExtraitRaw(this.nom, this.asset, this.zoneDetails, this.zoneOmbres);
 }
 
 /// Pixels RVBA → image affichable.
@@ -69,6 +72,29 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
 
   /// Page 5 : force de la courbe tonale, de 0 (linéaire) à 1 (sRGB).
   double _courbe = 0;
+
+  /// Page 6 : cas (trop claire, trop sombre), fichier affiché,
+  /// correction au développement en tiers d'IL (par défaut, celle qui
+  /// compense la prise).
+  CasRawJpeg _cas = CasRawJpeg.hautesLumieres;
+  FormatFichier _format = FormatFichier.raw;
+  late int _correction = -_tiersPrise(_cas);
+
+  static int _tiersPrise(CasRawJpeg c) => switch (c) {
+        CasRawJpeg.hautesLumieres => (surExpositionIl * 3).round(),
+        CasRawJpeg.ombres => (sousExpositionIl * 3).round(),
+      };
+
+  /// Prises de vue de chaque cas, calculées une fois par extrait.
+  final Map<CasRawJpeg, ImageLineaire> _prises = {};
+  ImageLineaire get _prise =>
+      _prises[_cas] ??= prise(_scene!, _tiersPrise(_cas) / 3);
+
+  void _choisirCas(CasRawJpeg c) => _changer(() {
+        _cas = c;
+        _correction = -_tiersPrise(c);
+        _zoomer();
+      });
 
   /// Données brutes dématriçées de l'extrait (pages 4 et 5), calculées une
   /// fois par extrait.
@@ -132,6 +158,9 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       EtapeRaw.balance => _balance
           ? appliquerBalance(_brutDematrice, multiplicateursBalance(_reglageK))
           : _brutDematrice,
+      EtapeRaw.rawJpeg => _format == FormatFichier.raw
+          ? developperRaw(_prise, _correction / 3)
+          : developperJpeg(_prise, _correction / 3),
       EtapeRaw.courbe => appliquerBalance(
           _brutDematrice, multiplicateursBalance(lumiereExtraitsK)),
     };
@@ -154,6 +183,7 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       _extrait = e;
       _scene = null;
       _brut = null;
+      _prises.clear();
     });
     _chargerExtrait(e);
     _zoomer();
@@ -172,6 +202,8 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       EtapeRaw.bayer => (128, 128),
       EtapeRaw.dematricage => _extrait.zoneDetails,
       EtapeRaw.balance || EtapeRaw.courbe => null,
+      EtapeRaw.rawJpeg =>
+        _cas == CasRawJpeg.ombres ? _extrait.zoneOmbres : null,
     };
     if (centre == null || _cote <= 0) {
       _zoom.value = Matrix4.identity();
@@ -193,6 +225,9 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
       _balance = false;
       _reglageK = lumiereExtraitsK;
       _courbe = 0;
+      _cas = CasRawJpeg.hautesLumieres;
+      _format = FormatFichier.raw;
+      _correction = -_tiersPrise(_cas);
     });
     _zoomer();
   }
@@ -243,9 +278,11 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
               _etape == EtapeRaw.photosites && _scene != null
                   ? '${libelleSaturation(partSatureeGris(_scene!, _il))} '
                       '(en rouge). $aideZoom'
-                  : _etape == EtapeRaw.dematricage
-                      ? '${legendeMethode(_methode)} $aideAvantApres'
-                      : aideZoom,
+                  : _etape == EtapeRaw.rawJpeg && _scene != null
+                      ? '${legendeCas(_cas)} ${libelleEcretes(partEcretee(_prise, jpeg: _format == FormatFichier.jpeg), _format)}.'
+                      : _etape == EtapeRaw.dematricage
+                          ? '${legendeMethode(_methode)} $aideAvantApres'
+                          : aideZoom,
               style: TextStyle(
                 color: context.spi.encreTertiaire,
                 fontSize: 11,
@@ -274,6 +311,7 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
             EtapeRaw.dematricage => _reglagesDematricage(context),
             EtapeRaw.balance => _reglagesBalance(context),
             EtapeRaw.courbe => _reglagesCourbe(context),
+            EtapeRaw.rawJpeg => _reglagesRawJpeg(context),
           },
         ],
       ),
@@ -421,6 +459,59 @@ class _CapteurImageScreenState extends State<CapteurImageScreen> {
           ),
         ),
       ];
+
+  List<Widget> _reglagesRawJpeg(BuildContext context) {
+    // Correction possible : de 0 jusqu'à compenser la prise.
+    final int bout = -_tiersPrise(_cas);
+    final int bas = bout < 0 ? bout : 0;
+    final int haut = bout < 0 ? 0 : bout;
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SegmentedButton<CasRawJpeg>(
+          segments: [
+            for (final CasRawJpeg c in CasRawJpeg.values)
+              ButtonSegment(value: c, label: Text(nomCas(c))),
+          ],
+          selected: {_cas},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => _choisirCas(v.first),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SegmentedButton<FormatFichier>(
+          segments: [
+            for (final FormatFichier f in FormatFichier.values)
+              ButtonSegment(value: f, label: Text(nomFormat(f))),
+          ],
+          selected: {_format},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => _changer(() => _format = v.first),
+        ),
+      ),
+      const SizedBox(height: 6),
+      CarteReglage(
+        nom: 'Correction au développement',
+        valeur: ecartIL(_correction),
+        detail: detailPrise(_tiersPrise(_cas)),
+        curseur: (_correction - bas).toDouble(),
+        max: (haut - bas).toDouble(),
+        divisions: haut - bas,
+        etiquetteCurseur: ecartIL(_correction),
+        aideMoins: 'Assombrir',
+        aidePlus: 'Éclaircir',
+        onMoins: _correction > bas ? () => _changer(() => _correction--) : null,
+        onPlus: _correction < haut ? () => _changer(() => _correction++) : null,
+        onCurseur: (v) {
+          final int c = v.round() + bas;
+          if (c != _correction) _changer(() => _correction = c);
+        },
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
 
   List<Widget> _reglagesCourbe(BuildContext context) => [
         CarteReglage(

@@ -317,3 +317,80 @@ Rvb multiplicateursBalance(double reglageK) {
     c.b / sensibiliteCapteur.b,
   );
 }
+
+/// Bruit du capteur : un bruit de lecture constant et un bruit de photons
+/// qui croît avec la lumière (écart type √(lecture² + photons × v)).
+const double bruitLecture = 0.0008;
+const double bruitPhotons = 0.00002;
+
+/// La même image avec le bruit d'un capteur, tiré d'une graine fixe (le
+/// même bruit à chaque calcul), valeurs bornées de 0 à 1.
+ImageLineaire ajouterBruit(ImageLineaire im, {int graine = 7}) {
+  final Random hasard = Random(graine);
+  final ImageLineaire r = ImageLineaire.vide(im.largeur, im.hauteur);
+  for (int i = 0; i < im.rvb.length; i++) {
+    final double v = im.rvb[i];
+    // Loi normale par Box-Muller.
+    final double u = 1 - hasard.nextDouble();
+    final double gauss = sqrt(-2 * log(u)) * cos(2 * pi * hasard.nextDouble());
+    final double ecart =
+        sqrt(bruitLecture * bruitLecture + bruitPhotons * max(v, 0.0));
+    r.rvb[i] = (v + gauss * ecart).clamp(0.0, 1.0);
+  }
+  return r;
+}
+
+/// Ce que garde un RAW : chaque canal en linéaire sur 14 bits.
+ImageLineaire commeRaw(ImageLineaire im) {
+  final ImageLineaire r = ImageLineaire.vide(im.largeur, im.hauteur);
+  for (int i = 0; i < im.rvb.length; i++) {
+    r.rvb[i] = quantifier(im.rvb[i], 14);
+  }
+  return r;
+}
+
+/// Marge entre le blanc d'un JPEG et la saturation des photosites : le
+/// boîtier place le blanc environ 1 IL plus bas (valeur typique), et tout
+/// ce qui dépasse est écrêté dans le JPEG.
+const double margeJpegIl = 1;
+
+/// Expositions de la page RAW contre JPEG.
+const double surExpositionIl = 4 / 3;
+const double sousExpositionIl = -2;
+
+/// La prise de vue exposée de [il] IL (0 = le blanc de l'extrait au blanc
+/// du JPEG), en valeurs du capteur (1 = saturation), avec son bruit.
+ImageLineaire prise(ImageLineaire scene, double il) => ajouterBruit(
+      _ecreter(exposer(scene, il - margeJpegIl)),
+    );
+
+ImageLineaire _ecreter(ImageLineaire im) {
+  for (int i = 0; i < im.rvb.length; i++) {
+    if (im.rvb[i] > 1) im.rvb[i] = 1;
+  }
+  return im;
+}
+
+/// Le RAW de la prise, développé avec une correction de [correctionIl] IL.
+ImageLineaire developperRaw(ImageLineaire prise, double correctionIl) =>
+    exposer(commeRaw(prise), margeJpegIl + correctionIl);
+
+/// Le JPEG de la prise (blanc à [margeJpegIl] IL sous la saturation,
+/// écrêté, 8 bits), éclairci ou assombri de [correctionIl] IL ensuite.
+ImageLineaire developperJpeg(ImageLineaire prise, double correctionIl) =>
+    exposer(commeJpeg(exposer(prise, margeJpegIl)), correctionIl);
+
+/// Part des pixels dont un canal au moins est écrêté (de 0 à 1) : à la
+/// saturation du capteur pour le RAW, au blanc du JPEG pour le JPEG.
+double partEcretee(ImageLineaire prise, {required bool jpeg}) {
+  final double seuil = jpeg ? pow(2, -margeJpegIl).toDouble() : 1;
+  int n = 0;
+  for (int p = 0; p < prise.largeur * prise.hauteur; p++) {
+    if (prise.rvb[p * 3] >= seuil ||
+        prise.rvb[p * 3 + 1] >= seuil ||
+        prise.rvb[p * 3 + 2] >= seuil) {
+      n++;
+    }
+  }
+  return n / (prise.largeur * prise.hauteur);
+}

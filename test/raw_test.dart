@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -209,5 +210,62 @@ void main() {
     final ImageLineaire froid =
         appliquerBalance(brut, multiplicateursBalance(3200));
     expect(froid.canal(1, 1, 2), greaterThan(froid.canal(1, 1, 0)));
+  });
+
+  test('bruit du capteur : fixe, centré, plus fort en lumière', () {
+    final ImageLineaire gris = uniforme(64, 64, 0.2, 0.2, 0.2);
+    final ImageLineaire a = ajouterBruit(gris);
+    final ImageLineaire b = ajouterBruit(gris);
+    expect(a.rvb, b.rvb);
+    double moyenne(ImageLineaire im) =>
+        im.rvb.reduce((x, y) => x + y) / im.rvb.length;
+    double ecart(ImageLineaire im) {
+      final double m = moyenne(im);
+      return sqrt(im.rvb.map((v) => (v - m) * (v - m)).reduce((x, y) => x + y) /
+          im.rvb.length);
+    }
+
+    expect(moyenne(a), closeTo(0.2, 1e-3));
+    final ImageLineaire sombre =
+        ajouterBruit(uniforme(64, 64, 0.01, 0.01, 0.01));
+    expect(ecart(a), greaterThan(ecart(sombre)));
+    expect(ecart(a),
+        closeTo(sqrt(bruitLecture * bruitLecture + bruitPhotons * 0.2), 3e-4));
+  });
+
+  test('RAW : 14 bits linéaires', () {
+    final ImageLineaire im = commeRaw(uniforme(1, 1, 0.5, 0.00005, 1));
+    expect(im.canal(0, 0, 0), closeTo(0.5, 1e-4));
+    expect(im.canal(0, 0, 1), closeTo(1 / 16383, 1e-9));
+    expect(im.canal(0, 0, 2), 1);
+  });
+
+  test('prise : le blanc de l\'extrait au blanc du JPEG', () {
+    final ImageLineaire p = prise(uniforme(32, 32, 0.4, 0.4, 0.4), 0);
+    final double m = p.rvb.reduce((x, y) => x + y) / p.rvb.length;
+    expect(m, closeTo(0.2, 1e-3));
+    // Sans correction, RAW et JPEG redonnent la scène.
+    expect(developperRaw(p, 0).canal(3, 3, 0), closeTo(0.4, 0.01));
+    expect(developperJpeg(p, 0).canal(3, 3, 0), closeTo(0.4, 0.01));
+  });
+
+  test('hautes lumières : le RAW se récupère, pas le JPEG', () {
+    final ImageLineaire p =
+        prise(uniforme(16, 16, 0.6, 0.6, 0.6), surExpositionIl);
+    expect(partEcretee(p, jpeg: false), 0);
+    expect(partEcretee(p, jpeg: true), 1);
+    final double raw = developperRaw(p, -surExpositionIl).canal(5, 5, 1);
+    final double jpeg = developperJpeg(p, -surExpositionIl).canal(5, 5, 1);
+    expect(raw, closeTo(0.6, 0.01));
+    expect(jpeg, closeTo(pow(2, -surExpositionIl), 0.01));
+  });
+
+  test('ombres : RAW et JPEG remontent tous deux', () {
+    final ImageLineaire p =
+        prise(uniforme(16, 16, 0.3, 0.3, 0.3), sousExpositionIl);
+    double moyenne(ImageLineaire im) =>
+        im.rvb.reduce((x, y) => x + y) / im.rvb.length;
+    expect(moyenne(developperRaw(p, -sousExpositionIl)), closeTo(0.3, 0.01));
+    expect(moyenne(developperJpeg(p, -sousExpositionIl)), closeTo(0.3, 0.01));
   });
 }
