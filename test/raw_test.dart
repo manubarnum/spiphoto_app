@@ -167,4 +167,31 @@ void main() {
     expect(niveauxJpeg.length, lessThan(30));
     expect(niveauxRaw.length, 64);
   });
+
+  test('photosites sans filtre : gris, saturés en rouge', () {
+    final ImageLineaire scene = uniforme(2, 1, 0.3, 0.3, 0.3);
+    scene.rvb.fillRange(3, 6, 0.6);
+    final ImageLineaire im = photositesGris(scene, 0);
+    expect(im.canal(0, 0, 0), closeTo(0.3, 1e-6));
+    expect(im.canal(0, 0, 2), closeTo(0.3, 1e-6));
+    expect(partSatureeGris(scene, 0), 0);
+    // +1 IL : le pixel à 0,6 sature.
+    final ImageLineaire plus = photositesGris(scene, 1);
+    expect(plus.canal(1, 0, 0), 1);
+    expect(plus.canal(1, 0, 1), 0);
+    expect(partSatureeGris(scene, 1), 0.5);
+    expect(photositesGris(scene, 1, marquer: false).canal(1, 0, 1), 1);
+  });
+
+  test('dégradé des ombres : marches selon les bits', () {
+    int marches(int bits) {
+      final ImageLineaire d = degradeOmbres(bits);
+      return {for (int x = 0; x < d.largeur; x++) d.canal(x, 0, 0)}.length;
+    }
+
+    expect(marches(8), 5);
+    expect(marches(12), 65);
+    expect(marches(14), 256);
+    expect(degradeOmbres(14).canal(255, 0, 0), closeTo(1, 1e-3));
+  });
 }

@@ -1,0 +1,27 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:spiphoto_app/interface/outils/textes_raw.dart';
+
+const String nbsp = '\u00A0';
+const String fine = '\u202F';
+
+void main() {
+  test('niveaux', () {
+    expect(libelleNiveaux(8), '8${nbsp}bits$nbsp: 256 niveaux');
+    expect(libelleNiveaux(14), '14${nbsp}bits$nbsp: 16${fine}384 niveaux');
+    expect(libelleNiveaux(12), '12${nbsp}bits$nbsp: 4${fine}096 niveaux');
+  });
+
+  test('saturation', () {
+    expect(libelleSaturation(0), 'Aucun photosite saturé');
+    expect(libelleSaturation(0.004),
+        'Moins de 1${nbsp}% des photosites saturés');
+    expect(libelleSaturation(0.123), '12$nbsp% des photosites saturés');
+  });
+
+  test('étapes', () {
+    for (final EtapeRaw e in EtapeRaw.values) {
+      expect(titreEtape(e), isNotEmpty);
+      expect(explicationEtape(e), isNotEmpty);
+    }
+  });
+}

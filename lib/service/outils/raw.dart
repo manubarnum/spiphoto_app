@@ -247,3 +247,49 @@ Uint8List versRgba(ImageLineaire im, {double force = 1}) {
   }
   return rgba;
 }
+
+/// Luminance linéaire d'un pixel de la scène.
+double _luminance(ImageLineaire im, int p) =>
+    0.2126 * im.rvb[p * 3] +
+    0.7152 * im.rvb[p * 3 + 1] +
+    0.0722 * im.rvb[p * 3 + 2];
+
+/// Ce que comptent des photosites sans filtre de couleur : la luminance
+/// de la scène exposée de [il] IL, écrêtée à 1, en gris ; les photosites
+/// saturés en rouge si [marquer].
+ImageLineaire photositesGris(ImageLineaire scene, double il,
+    {bool marquer = true}) {
+  final double gain = pow(2, il).toDouble();
+  final ImageLineaire im = ImageLineaire.vide(scene.largeur, scene.hauteur);
+  for (int p = 0; p < scene.largeur * scene.hauteur; p++) {
+    final double v = _luminance(scene, p) * gain;
+    if (marquer && v >= 1) {
+      im.rvb[p * 3] = 1;
+    } else {
+      im.rvb.fillRange(p * 3, p * 3 + 3, min(v, 1.0));
+    }
+  }
+  return im;
+}
+
+/// Part des photosites sans filtre saturés à [il] IL (de 0 à 1).
+double partSatureeGris(ImageLineaire scene, double il) {
+  final double gain = pow(2, il).toDouble();
+  int n = 0;
+  for (int p = 0; p < scene.largeur * scene.hauteur; p++) {
+    if (_luminance(scene, p) * gain >= 1) n++;
+  }
+  return n / (scene.largeur * scene.hauteur);
+}
+
+/// Dégradé des ombres codé sur [bits] bits linéaires : de 0 au 1/64 de la
+/// plage, quantifié, puis éclairci 64 fois pour l'écran. Une ligne de
+/// [largeur] pixels.
+ImageLineaire degradeOmbres(int bits, {int largeur = 256}) {
+  final ImageLineaire im = ImageLineaire.vide(largeur, 1);
+  for (int x = 0; x < largeur; x++) {
+    final double v = quantifier(x / (largeur - 1) / 64, bits) * 64;
+    im.rvb.fillRange(x * 3, x * 3 + 3, v);
+  }
+  return im;
+}
