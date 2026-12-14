@@ -48,6 +48,12 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
   /// Appui long sur la photo : la photo sans dominante.
   bool _avant = false;
 
+  /// Teinte dépliée à la main ; elle l'est d'office quand elle sert
+  /// (scène au néon) ou qu'elle n'est pas neutre.
+  bool _teinteOuverte = false;
+
+  bool get _teinteUtile => _scene.teinte != 0 || _teinte != 0;
+
   void _choisirPrereglage(Lumiere l) => setState(() {
         _prereglage = l;
         _reglageK = l.kelvin;
@@ -67,6 +73,7 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
         _prereglage = Lumiere.soleil;
         _reglageK = Lumiere.soleil.kelvin;
         _teinte = 0;
+        _teinteOuverte = false;
       });
 
   @override
@@ -182,20 +189,36 @@ class _BalanceBlancsScreenState extends State<BalanceBlancsScreen> {
                 : null,
             onCurseur: (p) => _changerKelvin(kelvinDepuisCurseur(p)),
           ),
-          CarteReglage(
-            nom: 'Teinte',
-            valeur: libelleTeinte(_teinte),
-            detail: 'Vert ↔ magenta (néons)',
-            curseur: _teinte + 1,
-            max: 2,
-            divisions: 20,
-            etiquetteCurseur: libelleTeinte(_teinte),
-            aideMoins: 'Vers le vert',
-            aidePlus: 'Vers le magenta',
-            onMoins: _teinte > -1 ? () => _changerTeinte(_teinte - 0.1) : null,
-            onPlus: _teinte < 1 ? () => _changerTeinte(_teinte + 0.1) : null,
-            onCurseur: (v) => _changerTeinte(v - 1),
-          ),
+          if (!_teinteUtile)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _teinteOuverte = !_teinteOuverte),
+                  icon: Icon(
+                      _teinteOuverte ? Icons.expand_less : Icons.expand_more),
+                  label: const Text('Teinte (néons)'),
+                ),
+              ),
+            ),
+          if (_teinteOuverte || _teinteUtile)
+            CarteReglage(
+              nom: 'Teinte',
+              valeur: libelleTeinte(_teinte),
+              detail: 'Vert ↔ magenta (néons)',
+              curseur: _teinte + 1,
+              max: 2,
+              divisions: 20,
+              etiquetteCurseur: libelleTeinte(_teinte),
+              aideMoins: 'Vers le vert',
+              aidePlus: 'Vers le magenta',
+              onMoins:
+                  _teinte > -1 ? () => _changerTeinte(_teinte - 0.1) : null,
+              onPlus: _teinte < 1 ? () => _changerTeinte(_teinte + 0.1) : null,
+              onCurseur: (v) => _changerTeinte(v - 1),
+            ),
         ],
       ),
     );
