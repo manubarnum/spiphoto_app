@@ -8,6 +8,8 @@ import 'package:spiphoto_app/interface/outils/visuels_capteurs.dart';
 import 'package:spiphoto_app/interface/outils/widgets_outils.dart';
 import 'package:spiphoto_app/service/outils/capteurs.dart';
 import 'package:spiphoto_app/service/outils/exposition.dart';
+import 'package:spiphoto_app/service/outils/objectifs.dart';
+import 'package:spiphoto_app/service/outils/objectifs_service.dart';
 
 /// Outil capteurs et focales : focale équivalente et angle de champ selon
 /// la taille du capteur, capteurs à l'échelle, cadrage sur une photo.
@@ -164,6 +166,7 @@ class _CapteursFocalesScreenState extends State<CapteursFocalesScreen> {
             ouverture: ouvertures[_ouverture],
             onProfondeur: _ouvrirProfondeur,
           ),
+          const _VotreTelephone(),
         ],
       ),
     );
@@ -264,6 +267,100 @@ class _FlouEquivalent extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Objectifs du téléphone : focale réelle, capteur, focale équivalente.
+/// Masquée si le téléphone ne donne pas l'information.
+class _VotreTelephone extends StatefulWidget {
+  const _VotreTelephone();
+
+  @override
+  State<_VotreTelephone> createState() => _VotreTelephoneState();
+}
+
+class _VotreTelephoneState extends State<_VotreTelephone> {
+  // Lu une fois par ouverture de l'écran.
+  final Future<List<ObjectifTelephone>> _objectifs = ObjectifsService.lire();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<ObjectifTelephone>>(
+      future: _objectifs,
+      builder: (context, instantane) {
+        final List<ObjectifTelephone> objectifs = instantane.data ?? const [];
+        if (objectifs.isEmpty) return const SizedBox.shrink();
+        return Card(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 5),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'VOTRE TÉLÉPHONE',
+                  style: TextStyle(
+                    color: context.spi.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Chaque objectif a son propre capteur\u00A0: sa focale '
+                  'réelle ne dit rien sans lui.',
+                  style: TextStyle(
+                    color: context.spi.encreSecondaire,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+                for (final ObjectifTelephone o in objectifs)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                natureObjectif(o),
+                                style: TextStyle(
+                                  color: context.spi.encre,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                detailObjectif(o),
+                                style: TextStyle(
+                                  color: context.spi.encreSecondaire,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          equivalentObjectif(o),
+                          style: TextStyle(
+                            color: context.spi.mauve,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

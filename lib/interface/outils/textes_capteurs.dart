@@ -2,6 +2,7 @@
 // import Flutter, testées). Virgule décimale ; espace insécable entre le
 // nombre et l'unité ; ouvertures notées « f/5.6 » comme sur les objectifs.
 import 'package:spiphoto_app/service/outils/capteurs.dart';
+import 'package:spiphoto_app/service/outils/objectifs.dart';
 
 String libelleCapteur(Capteur c) => switch (c) {
       Capteur.pleinFormat => 'Plein format',
@@ -84,6 +85,26 @@ String legendeCadrage({required bool depasse}) =>
     'La photo entière est le champ d\'un 24\u00A0mm en plein format\u00A0; '
     'avec le même objectif, plus le capteur est petit, plus il recadre.'
     '${depasse ? ' À cette focale, le champ choisi dépasse la photo.' : ''}';
+
+/// Nature d'un objectif du téléphone, d'après sa focale équivalente.
+String natureObjectif(ObjectifTelephone o) {
+  if (o.sens == SensObjectif.avant) return 'Caméra avant';
+  final double eq = o.focaleEquivalente;
+  if (eq < 20) return 'Ultra grand-angle';
+  if (eq < 35) return 'Grand-angle';
+  if (eq < 60) return 'Standard';
+  return 'Téléobjectif';
+}
+
+/// « 6,9 mm réels · capteur 9,8 × 7,4 mm · ×3,5 ».
+String detailObjectif(ObjectifTelephone o) =>
+    '${_nombre(o.focale, 2)}\u00A0mm réels · capteur '
+    '${_nombre(o.largeur, 1)}\u00A0×\u00A0${_nombre(o.hauteur, 1)}\u00A0mm'
+    ' · ×${_nombre(o.coefficient, 1)}';
+
+/// « ≈ 24 mm éq. ».
+String equivalentObjectif(ObjectifTelephone o) =>
+    '≈\u00A0${o.focaleEquivalente.round()}\u00A0mm éq.';
 
 /// [v] avec au plus [decimales] décimales, virgule décimale, sans zéros
 /// inutiles.
