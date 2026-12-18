@@ -19,10 +19,6 @@ dependencies:
   cloud_firestore: ^6.9.0
   google_sign_in: ^7.2.0
   shared_preferences: ^2.5.6
-  geolocator: ^14.2.0
-  camera: ^0.12.2
-  image: ^4.13.1
-  google_mlkit_subject_segmentation: ^0.3.2
 
 # ── Dépendances de développement ─────────────────────────────────────────────
 dev_dependencies:
@@ -52,10 +48,3 @@ flutter:
     - android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
     - android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
     - assets/icons/mon_logo1.png
-    - assets/outils/balance_bles.jpg
-    - assets/outils/balance_vallons.jpg
-    - assets/outils/balance_pont.jpg
-    - assets/outils/balance_vache.jpg
-    - assets/outils/cadrage.jpg
-    - assets/outils/raw_bois.png
-    - assets/outils/raw_vache.png

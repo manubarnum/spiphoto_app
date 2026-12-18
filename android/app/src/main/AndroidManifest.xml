@@ -3,45 +3,11 @@
     
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
-    <!-- Outil heure dorée : position approximative, au premier plan
-         seulement, jamais transmise. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Outil prise de vue : appareil photo, photos jamais transmises. Le
-         plugin camera déclare aussi le micro (vidéo) et l'écriture du
-         stockage (Android 9 et moins) : inutiles, retirés du manifeste
-         fusionné (l'enregistrement passe par MediaStore). -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO"
-        tools:node="remove" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        tools:node="remove" />
-    <!-- Ajoutée d'office par l'outil de fusion à cause de l'écriture du
-         stockage demandée par le plugin camera : inutile. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        tools:node="remove" />
-    <!-- Ni caméra ni position obligatoires : l'appli reste proposée aux
-         appareils qui n'en ont pas (les outils concernés s'en passent). -->
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.any" android:required="false"
-        tools:replace="android:required" />
-    <uses-feature android:name="android.hardware.location" android:required="false" />
-    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <application
         android:label="Spiphoto"
         android:name="${applicationName}"
         android:roundIcon="@mipmap/rounded_launcher"
         android:icon="@mipmap/launcher_icon">
-        <!-- Outil prise de vue : modèle de détourage du sujet (ML Kit)
-             téléchargé par les services Google Play dès l'installation,
-             plutôt qu'à la première photo. -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="subject_segment" />
-        <!-- Service de localisation en arrière-plan de geolocator : inutile
-             (position lue à la demande), retiré du manifeste fusionné. -->
-        <service
-            android:name="com.baseflow.geolocator.GeolocatorLocationService"
-            tools:node="remove" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
