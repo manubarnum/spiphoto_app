@@ -104,7 +104,7 @@ assets/
 
 ## 📲 Téléchargement
 
-> 🧪 **Version 1.11.0 (outil prise de vue : photo et simulation des réglages, après l'heure dorée et la suppression du compte de la 1.10.0) en test interne sur le Play Store.** Une publication publique est prévue ensuite, sous un nouveau nom choisi avec les adhérents.
+> 🧪 **Version 1.12.0 (retrait de l'onglet Outils, repris dans l'appli Phanélie) en test interne sur le Play Store.** Une publication publique est prévue ensuite, sous un nouveau nom choisi avec les adhérents.
 
 | Public | Lien |
 |---|---|
