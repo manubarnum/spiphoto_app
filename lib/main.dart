@@ -11,7 +11,6 @@ import 'package:spiphoto_app/interface/onglet_albums.dart';
 import 'package:spiphoto_app/interface/album_details_screen.dart';
 import 'package:spiphoto_app/interface/favoris_screen.dart';
 import 'package:spiphoto_app/interface/club_screen.dart';
-import 'package:spiphoto_app/interface/outils/outils_screen.dart';
 import 'package:spiphoto_app/service/sources/modeles.dart';
 import 'package:spiphoto_app/service/sources/source_photos.dart';
 import 'package:spiphoto_app/service/auth_service.dart';
@@ -259,7 +258,6 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
-    GlobalKey<NavigatorState>(),
   ];
 
   // Bouton retour Android, du plus profond vers la sortie :
@@ -338,8 +336,7 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
   }
 
   // Un onglet jamais ouvert reste vide ; une fois ouvert, il est conservé.
-  // Hors de l'onglet affiché, TickerMode coupe les animations, et les
-  // écrans qui le lisent (boussole) arrêtent leurs capteurs.
+  // Hors de l'onglet affiché, TickerMode coupe les animations.
   Widget _onglet(int index, Widget child) {
     return _ongletsVisites.contains(index)
         ? TickerMode(
@@ -366,10 +363,8 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
             _onglet(0, const OngletAlbums()),
             // Onglet 1 — Mes Favoris
             _onglet(1, const FavorisScreen()),
-            // Onglet 2 — Outils
-            _onglet(2, const OutilsScreen()),
-            // Onglet 3 — Club
-            _onglet(3, const ClubScreen()),
+            // Onglet 2 — Club
+            _onglet(2, const ClubScreen()),
           ],
         ),
         bottomNavigationBar: SpiBottomNav(
