@@ -12,13 +12,13 @@
     "firebase-tools": "^15.35.0"
   },
   "overrides": {
-    "tar": "^7.5.3",
+    "tar": "^8.1.12",
     "uuid": "^11.1.1",
     "stream-json": "^3.5.0",
     "csv-parse": "^7.0.2",
     "@grpc/grpc-js": "^1.13.6",
-    "minimatch@>=7 <11.0.1": "^11.0.1",
-    "glob@>=9 <14.0.2": "^14.0.2",
+    "minimatch@>=7 <11.0.22": "^11.0.22",
+    "glob@>=9 <15.0.10": "^15.0.10",
     "@opentelemetry/core": "^2.8.0"
   }
 }
